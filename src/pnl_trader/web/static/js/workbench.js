@@ -20,7 +20,7 @@ import {
   isClosingPosition,
   isReducingPosition,
   buildTierBadgeNode,
-} from './state.js?v=20261128-2';
+} from './state.js?v=20261128-3';
 
 const TIER_FILTER_LABELS = {
   ALL: '全部层级',

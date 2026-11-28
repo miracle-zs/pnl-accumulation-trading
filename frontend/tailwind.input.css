@@ -630,6 +630,15 @@ th[aria-sort="descending"] .sort-icon .chev-down {
   text-decoration-color: var(--accent);
 }
 
+.tier-filter-trigger {
+  min-block-size: 1.5rem;
+  cursor: pointer;
+}
+
+.tier-filter-trigger:hover .tier-row-label {
+  color: var(--accent);
+}
+
 .seg-group.hidden,
 .kbd-hint.hidden {
   display: none;

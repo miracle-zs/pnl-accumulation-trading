@@ -19,7 +19,7 @@ import {
   showMessage,
   buildTierBadgeNode,
   buildSymbolLocateButton,
-} from './state.js?v=20261128-2';
+} from './state.js?v=20261128-3';
 
 const CRITICAL_ISSUE_CATEGORIES = new Set([
   'REVIEW_RUN_ERROR',
@@ -257,7 +257,18 @@ export function renderAccountKpis(ov, an) {
   }
 }
 
+function buildSubStageSegment(dotColorClass, text) {
+  const wrap = createNode('span', 'inline-flex items-center gap-1 whitespace-nowrap');
+  const dot = createNode('span', `w-1.5 h-1.5 rounded-full ${dotColorClass} shrink-0`);
+  dot.setAttribute('aria-hidden', 'true');
+  wrap.append(dot, document.createTextNode(text));
+  return wrap;
+}
+
 export function renderTierBars(td) {
+  const subT2El = document.getElementById('tier-sub-t2');
+  const subT3El = document.getElementById('tier-sub-t3');
+
   if (state.ledgerAvailable) {
     const t2Total = td.t2 + td.t21;
     const t3Total = td.t3 + td.t31 + td.t32;
@@ -266,8 +277,16 @@ export function renderTierBars(td) {
     document.getElementById('tier-cnt-t1').textContent = `${td.t1} 币`;
     document.getElementById('tier-cnt-t2').textContent = `${t2Total} 币`;
     document.getElementById('tier-cnt-t3').textContent = `${t3Total} 币`;
-    document.getElementById('tier-sub-t2').textContent = `原仓 ${td.t2} · T2.1 半仓 ${td.t21}`;
-    document.getElementById('tier-sub-t3').textContent = `深套 ${td.t3} · T3.1 ${td.t31} · T3.2 ${td.t32}`;
+    subT2El.replaceChildren(
+      document.createTextNode(`未减仓 ${td.t2}`),
+      document.createTextNode(' · '),
+      buildSubStageSegment('bg-[#0a7052]', `T2.1 半仓: ${td.t21}`),
+    );
+    subT3El.replaceChildren(
+      document.createTextNode(`未减仓 ${td.t3}`),
+      document.createTextNode(' · '),
+      buildSubStageSegment('bg-[#7250ad]', `T3.1: ${td.t31} · T3.2: ${td.t32}`),
+    );
     document.getElementById('tier-cnt-reducing').textContent = `${reducingTotal} 币`;
     document.getElementById('tier-total-badge').textContent = `${td.total} 个标的`;
 

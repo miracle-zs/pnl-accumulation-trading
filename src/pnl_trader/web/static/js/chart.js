@@ -7,7 +7,7 @@ import {
   formatBeijingHm,
   formatBeijingShortDateTime,
   formatBeijingDateHm,
-} from './renderers.js?v=20261128-2';
+} from './renderers.js?v=20261128-3';
 
 let activeHoverIndex = null;
 let lastTooltipIndex = null;

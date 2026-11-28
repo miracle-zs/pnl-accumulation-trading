@@ -9,8 +9,8 @@ import {
   abortInFlightRequests,
   setRetryHandler,
   setOfflineBadge,
-} from './api.js?v=20261128-2';
-import { initChartResizeObserver, renderRetinaChart } from './chart.js?v=20261128-2';
+} from './api.js?v=20261128-3';
+import { initChartResizeObserver, renderRetinaChart } from './chart.js?v=20261128-3';
 import {
   state,
   formatBeijingHm,
@@ -22,7 +22,7 @@ import {
   renderFills,
   updateTableScrollAffordance,
   updateExecutionIssuesScrollHint,
-} from './renderers.js?v=20261128-2';
+} from './renderers.js?v=20261128-3';
 
 const SLOT_MS = 900_000;
 const FOCUSABLE_SELECTOR =
@@ -178,6 +178,24 @@ function focusSymbolInWorkbench(rawSymbol) {
     if (matchedRow && typeof matchedRow.scrollIntoView === 'function') {
       matchedRow.scrollIntoView({ behavior: scrollBehavior, block: 'nearest', inline: 'nearest' });
     }
+  }
+}
+
+function focusTierInWorkbench(tier) {
+  if (!tier) return;
+  const input = document.getElementById('symbol-search');
+  if (input) input.value = '';
+  state.searchQuery = '';
+  state.highlightedSymbol = null;
+  state.currentPnlFilter = 'ALL';
+  filterPnl('ALL');
+  filterTier(tier);
+  switchView('positions', { skipScrollIntoView: true });
+
+  const workbench = document.getElementById('workbench-section');
+  const scrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+  if (workbench && typeof workbench.scrollIntoView === 'function') {
+    workbench.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
   }
 }
 
@@ -338,6 +356,17 @@ function bindControls() {
       }
     });
   });
+
+  // Tier Distribution click-to-filter navigation
+  const tierDistList = document.getElementById('tier-distribution-list');
+  if (tierDistList) {
+    tierDistList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-filter-tier]');
+      if (btn?.dataset?.filterTier) {
+        focusTierInWorkbench(btn.dataset.filterTier);
+      }
+    });
+  }
 
   // Global keyboard shortcut: '/' focuses symbol search when not typing in a field
   document.addEventListener('keydown', (e) => {

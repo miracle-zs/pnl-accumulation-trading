@@ -564,8 +564,8 @@ test('renderPositions renders risk distances, supports REDUCING/CLOSING/PnL filt
   assert.equal(document.getElementById('tier-cnt-t1').textContent, '10 币');
   assert.equal(document.getElementById('tier-cnt-t2').textContent, '6 币');
   assert.equal(document.getElementById('tier-cnt-t3').textContent, '4 币');
-  assert.equal(document.getElementById('tier-sub-t2').textContent, '原仓 4 · T2.1 半仓 2');
-  assert.equal(document.getElementById('tier-sub-t3').textContent, '深套 2 · T3.1 1 · T3.2 1');
+  assert.equal(document.getElementById('tier-sub-t2').textContent, '未减仓 4 · T2.1 半仓: 2');
+  assert.equal(document.getElementById('tier-sub-t3').textContent, '未减仓 2 · T3.1: 1 · T3.2: 1');
   assert.equal(document.getElementById('tier-cnt-reducing').textContent, '4 币');
   assert.equal(document.getElementById('bar-t21').style.width, '10%');
   assert.equal(document.getElementById('bar-t31').style.width, '10%');
