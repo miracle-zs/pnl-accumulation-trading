@@ -19,7 +19,7 @@ import {
   showMessage,
   buildTierBadgeNode,
   buildSymbolLocateButton,
-} from './state.js?v=20261128-3';
+} from './state.js?v=20261202-1';
 
 const CRITICAL_ISSUE_CATEGORIES = new Set([
   'REVIEW_RUN_ERROR',
@@ -99,7 +99,7 @@ export function updatePositionStatusKpi(positions) {
 export function renderSnapshotStatusFromState() {
   const snapshotStatus = document.getElementById('equity-snapshot-status');
   snapshotStatus.setAttribute('aria-busy', 'false');
-  const pointCount = state.chartHistoryPoints?.length ?? 0;
+  const pointCount = state.chartHistoryPoints.length;
   if (state.lastSnapshotCapturedAtMs === null) {
     snapshotStatus.textContent = '等待账户净值采样';
     snapshotStatus.className = 'text-xs mt-0.5 tabular-nums text-[#526a73]';
@@ -202,7 +202,7 @@ export function renderEquitySummary(eq) {
 }
 
 export function renderAccountKpis(ov, an) {
-  const pendingCloseFills = ov.pending_close_fill_count ?? 0;
+  const pendingCloseFills = ov.pending_close_fill_count;
   const realizedCash = state.ledgerAvailable ? ov.realized_cash : null;
   const realizedEl = document.getElementById('kpi-realized-cash');
   const realizedNoteEl = document.getElementById('kpi-realized-note');
@@ -215,7 +215,7 @@ export function renderAccountKpis(ov, an) {
   if (pendingCloseFills > 0) {
     realizedCaveats.push(`含 ${pendingCloseFills} 笔平仓待补录`);
   }
-  if ((ov.other_fee_count ?? 0) > 0) {
+  if (ov.other_fee_count > 0) {
     realizedCaveats.push(`含 ${ov.other_fee_count} 笔非 USDT 手续费`);
   }
   if (!state.ledgerAvailable) {
@@ -235,7 +235,7 @@ export function renderAccountKpis(ov, an) {
 
   const todayPnl = document.getElementById('kpi-today-pnl');
   const todayNoteEl = document.getElementById('kpi-today-note');
-  const todayPendingCloseFills = an.today.pending_close_fill_count ?? 0;
+  const todayPendingCloseFills = an.today.pending_close_fill_count;
   const realizedNet = state.ledgerAvailable ? an.today.realized_net : null;
   todayPnl.textContent = formatSignedUsd(realizedNet);
   todayPnl.className = `font-display font-semibold tabular-nums ${pnlColorClass(realizedNet)}`;
@@ -244,7 +244,7 @@ export function renderAccountKpis(ov, an) {
   if (todayPendingCloseFills > 0) {
     todayCaveats.push(`今日 ${todayPendingCloseFills} 笔平仓待补录`);
   }
-  if ((an.today.other_fee_count ?? 0) > 0) {
+  if (an.today.other_fee_count > 0) {
     todayCaveats.push(`今日 ${an.today.other_fee_count} 笔非 USDT 费用`);
   }
   if (state.ledgerAvailable && todayCaveats.length > 0) {
@@ -311,7 +311,7 @@ export function renderDrawdown(equity) {
   const periodText = DRAWDOWN_PERIOD_LABELS[equity.period] || equity.period || '—';
   document.getElementById('drawdown-period').textContent = periodText;
 
-  const points = Array.isArray(equity.points) ? equity.points : [];
+  const points = equity.points;
   const hasSamples = points.length >= 2;
   const maxDd = Number(equity.max_drawdown);
   const maxDdPct = Number(equity.max_drawdown_pct);
@@ -681,12 +681,16 @@ export function renderExecutionIssues(issues) {
   updateExecutionIssuesScrollHint();
 }
 
-export function renderRanking(symbols, pendingCloseFills) {
+export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills = state.pendingCloseFills) {
   const container = document.getElementById('ranking-container');
+  const subtitleEl = document.getElementById('ranking-subtitle');
 
   if (!state.ledgerAvailable || pendingCloseFills > 0) {
     const key = !state.ledgerAvailable ? 'WAIT' : 'PENDING';
     if (isRenderUnchanged(container, key)) return;
+    if (subtitleEl) {
+      subtitleEl.textContent = '收益排行 Top 10 · 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）';
+    }
     const message = !state.ledgerAvailable ? '等待账本数据' : '平仓流水待对账，收益排名暂不可用';
     showMessage(container, 'col-span-full text-[#526a73] text-xs py-8 text-center', message);
     saveRenderSnapshot(container, key);
@@ -695,17 +699,38 @@ export function renderRanking(symbols, pendingCloseFills) {
   if (symbols.length === 0) {
     const key = 'EMPTY';
     if (isRenderUnchanged(container, key)) return;
+    if (subtitleEl) {
+      subtitleEl.textContent = '收益排行 Top 10 · 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）';
+    }
     showMessage(container, 'col-span-full text-[#526a73] text-xs py-8 text-center', '暂无收益排名记录');
     saveRenderSnapshot(container, key);
     return;
   }
 
-  const key = JSON.stringify(symbols.map(s => [s.symbol, s.realized_gross]));
+  const query = state.searchQuery || '';
+  const ranked = symbols.map((symbol, idx) => ({ ...symbol, rank: idx + 1 }));
+  const filtered = query ? ranked.filter(s => s.symbol.includes(query)) : ranked;
+
+  const key = JSON.stringify([query, filtered.map(s => [s.rank, s.symbol, s.realized_gross])]);
   if (isRenderUnchanged(container, key)) return;
+
+  if (subtitleEl) {
+    subtitleEl.textContent = query
+      ? `收益排行 Top 10（匹配 ${filtered.length} / ${symbols.length}）· 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）`
+      : '收益排行 Top 10 · 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）';
+  }
+
+  if (filtered.length === 0) {
+    showMessage(container, 'col-span-full text-[#526a73] text-xs py-8 text-center', 'Top 10 收益排行中无匹配该标的的记录', {
+      withResetBtn: true,
+    });
+    saveRenderSnapshot(container, key);
+    return;
+  }
 
   const maxAbs = Math.max(...symbols.map(s => Math.abs(Number(s.realized_gross) || 0)), 0.01);
 
-  const rows = symbols.map((symbol, idx) => {
+  const rows = filtered.map((symbol) => {
     const val = Number(symbol.realized_gross);
     const hasMagnitude = Number.isFinite(val) && val !== 0;
     const widthPct = hasMagnitude ? Math.min(100, Math.max(4, (Math.abs(val) / maxAbs) * 100)) : 0;
@@ -716,8 +741,8 @@ export function renderRanking(symbols, pendingCloseFills) {
     );
     const rankEl = createNode(
       'span',
-      `font-display tabular-nums font-bold text-center ${idx < 3 ? 'text-[#135d73]' : 'text-[#526a73]'}`,
-      `#${idx + 1}`,
+      `font-display tabular-nums font-bold text-center ${symbol.rank <= 3 ? 'text-[#135d73]' : 'text-[#526a73]'}`,
+      `#${symbol.rank}`,
     );
     const symEl = buildSymbolLocateButton(
       symbol.symbol,

@@ -1,9 +1,12 @@
-// Ledger Workbench: Positions Filtering/Sorting, Risk Distance Visualization, and Fills Feed
+// Ledger Workbench: Positions Filtering/Sorting, Risk Distance Visualization, Inline Detail Context, and Fills Feed
 
 import {
   state,
   collator,
+  persistViewState,
   formatBeijingTime,
+  formatBeijingShortDateTime,
+  formatBeijingDateTime,
   isRenderUnchanged,
   saveRenderSnapshot,
   formatSignedUsd,
@@ -20,7 +23,12 @@ import {
   isClosingPosition,
   isReducingPosition,
   buildTierBadgeNode,
-} from './state.js?v=20261128-3';
+  buildSymbolLocateButton,
+} from './state.js?v=20261202-1';
+
+export const POSITIONS_COL_COUNT = 10;
+
+const ASC_DEFAULT_SORT_KEYS = new Set(['symbol', 'tp_distance_pct', 'risk_distance_pct']);
 
 const TIER_FILTER_LABELS = {
   ALL: '全部层级',
@@ -53,7 +61,48 @@ export function compareValues(valA, valB, type, direction) {
   return factor * (numA - numB);
 }
 
-export function getSearchQuery() {
+function finiteOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function computePositionMetrics(p) {
+  const scanPrice = finiteOrNull(p.scan_price);
+  const avgEntry = finiteOrNull(p.avg_entry_price);
+  const tpPrice = finiteOrNull(p.tp_price);
+  const writeoffPrice = finiteOrNull(p.writeoff_price);
+  const dcaPrice = finiteOrNull(p.dca_price);
+
+  const pnlPct = scanPrice !== null && avgEntry !== null && avgEntry > 0
+    ? ((scanPrice - avgEntry) / avgEntry) * 100
+    : null;
+
+  const tpDistancePct = scanPrice !== null && scanPrice > 0 && tpPrice !== null
+    ? ((tpPrice - scanPrice) / scanPrice) * 100
+    : null;
+
+  const riskTriggerPrice = writeoffPrice !== null ? writeoffPrice : dcaPrice;
+  // Downside buffer (%) before triggering DCA or T3 write-off; <= 0 means already triggered.
+  const riskDistancePct = scanPrice !== null && scanPrice > 0 && riskTriggerPrice !== null
+    ? ((scanPrice - riskTriggerPrice) / scanPrice) * 100
+    : null;
+
+  return {
+    pnl_pct: pnlPct,
+    tp_distance_pct: tpDistancePct,
+    risk_distance_pct: riskDistancePct,
+  };
+}
+
+function getPositionSortValue(p, key) {
+  if (key === 'pnl_pct' || key === 'tp_distance_pct' || key === 'risk_distance_pct') {
+    return computePositionMetrics(p)[key];
+  }
+  return p[key];
+}
+
+function getSearchQuery() {
   if (state.searchQuery) return state.searchQuery;
   const input = document.getElementById('symbol-search');
   return input ? input.value.trim().toUpperCase() : '';
@@ -72,11 +121,11 @@ function getFilteredSortedPositions(query) {
 
     let matchesPnl = true;
     if (state.currentPnlFilter === 'PROFIT') {
-      const val = Number(p.estimated_unrealized_pnl);
-      matchesPnl = p.estimated_unrealized_pnl !== null && p.estimated_unrealized_pnl !== undefined && Number.isFinite(val) && val > 0;
+      const val = finiteOrNull(p.estimated_unrealized_pnl);
+      matchesPnl = val !== null && val > 0;
     } else if (state.currentPnlFilter === 'LOSS') {
-      const val = Number(p.estimated_unrealized_pnl);
-      matchesPnl = p.estimated_unrealized_pnl !== null && p.estimated_unrealized_pnl !== undefined && Number.isFinite(val) && val < 0;
+      const val = finiteOrNull(p.estimated_unrealized_pnl);
+      matchesPnl = val !== null && val < 0;
     }
 
     return matchesQuery && matchesTier && matchesPnl;
@@ -86,8 +135,8 @@ function getFilteredSortedPositions(query) {
   const sortType = activeTh ? activeTh.dataset.type || 'number' : 'number';
   filtered.sort((a, b) => {
     const cmp = compareValues(
-      a[state.currentSortKey],
-      b[state.currentSortKey],
+      getPositionSortValue(a, state.currentSortKey),
+      getPositionSortValue(b, state.currentSortKey),
       sortType,
       state.currentSortDirection,
     );
@@ -97,7 +146,26 @@ function getFilteredSortedPositions(query) {
   return filtered;
 }
 
+function getRecentFillsForSymbol(symbol, maxItems = 4) {
+  const combined = [];
+  for (const fill of state.rawBuyFills) {
+    if (fill.symbol === symbol) combined.push({ ...fill, side: 'BUY' });
+  }
+  for (const fill of state.rawSellFills) {
+    if (fill.symbol === symbol) combined.push({ ...fill, side: 'SELL' });
+  }
+  combined.sort((a, b) => Number(b.traded_at_ms) - Number(a.traded_at_ms));
+  return combined.slice(0, maxItems);
+}
+
 function buildPositionsRenderKey(filtered, query) {
+  const expandedList = Array.from(state.expandedSymbols).sort();
+  const expandedFillsKey = expandedList.map(sym => [
+    sym,
+    state.fillsLimit,
+    getRecentFillsForSymbol(sym, 4).map(f => [f.side, f.price, f.qty, f.realized_pnl, f.traded_at_ms]),
+  ]);
+
   return JSON.stringify([
     state.allPositions.length,
     state.currentTierFilter,
@@ -106,6 +174,8 @@ function buildPositionsRenderKey(filtered, query) {
     state.currentSortKey,
     state.currentSortDirection,
     state.highlightedSymbol,
+    expandedList,
+    expandedFillsKey,
     filtered.map(p => [
       p.symbol,
       p.tier,
@@ -113,12 +183,16 @@ function buildPositionsRenderKey(filtered, query) {
       p.tier_label,
       p.completed_batches,
       p.avg_entry_price,
+      p.tier_anchor_price,
       p.scan_price,
+      p.price_captured_at_ms,
+      p.updated_at_ms,
       p.tp_price,
       p.writeoff_price,
       p.dca_price,
       p.qty,
       p.entry_notional,
+      p.scan_notional,
       p.estimated_unrealized_pnl,
     ]),
   ]);
@@ -134,27 +208,26 @@ function buildDistanceBar(ratio, fillColor) {
   return track;
 }
 
-function buildTakeProfitCell(p) {
-  const tpPrice = Number(p.tp_price);
-  const tpHasPrice = p.tp_price !== null && p.tp_price !== undefined && Number.isFinite(tpPrice);
-  if (!tpHasPrice) {
+function buildTakeProfitCell(p, metrics) {
+  const tpPrice = finiteOrNull(p.tp_price);
+  if (tpPrice === null) {
     return createNode('td', 'text-right font-mono tabular-nums text-[#526a73]', '—');
   }
 
   const cell = createNode('td', 'text-right tabular-nums');
   cell.append(createNode('div', 'font-mono font-semibold text-[#0a7052]', formatUsdPrice(tpPrice)));
 
-  const scanPrice = Number(p.scan_price);
-  if (p.scan_price !== null && p.scan_price !== undefined && Number.isFinite(scanPrice) && scanPrice > 0) {
-    const distPct = ((tpPrice - scanPrice) / scanPrice) * 100;
+  const scanPrice = finiteOrNull(p.scan_price);
+  if (metrics.tp_distance_pct !== null && scanPrice !== null) {
+    const distPct = metrics.tp_distance_pct;
     const isReached = distPct <= 0;
     const isNear = !isReached && distPct <= 3;
     const labelText = isReached ? '已达止盈线' : `距止盈 ${formatSignedPercent(distPct, 1)}`;
     const toneClass = isReached || isNear ? 'text-[#0a7052] font-semibold' : 'text-[#526a73]';
     cell.append(createNode('div', `text-xs leading-tight mt-0.5 ${toneClass}`, labelText));
 
-    const avgEntry = Number(p.avg_entry_price);
-    if (Number.isFinite(avgEntry) && tpPrice > avgEntry) {
+    const avgEntry = finiteOrNull(p.avg_entry_price);
+    if (avgEntry !== null && tpPrice > avgEntry) {
       const progress = Math.max(0, Math.min(1, (scanPrice - avgEntry) / (tpPrice - avgEntry)));
       cell.append(buildDistanceBar(progress, '#0a7052'));
     }
@@ -163,12 +236,12 @@ function buildTakeProfitCell(p) {
 }
 
 function buildRiskTriggerCell(p) {
-  const writeoffPrice = Number(p.writeoff_price);
-  const dcaPrice = Number(p.dca_price);
-  const scanPrice = Number(p.scan_price);
-  const hasScan = p.scan_price !== null && p.scan_price !== undefined && Number.isFinite(scanPrice) && scanPrice > 0;
+  const writeoffPrice = finiteOrNull(p.writeoff_price);
+  const dcaPrice = finiteOrNull(p.dca_price);
+  const scanPrice = finiteOrNull(p.scan_price);
+  const hasScan = scanPrice !== null && scanPrice > 0;
 
-  if (p.writeoff_price !== null && p.writeoff_price !== undefined && Number.isFinite(writeoffPrice)) {
+  if (writeoffPrice !== null) {
     const cell = createNode('td', 'text-right tabular-nums');
     const top = createNode('div', 'text-[#5c3d91] font-semibold');
     top.append(document.createTextNode('注销价 '), createNode('span', 'font-mono', formatUsdPrice(writeoffPrice)));
@@ -188,7 +261,7 @@ function buildRiskTriggerCell(p) {
     return cell;
   }
 
-  if (p.dca_price !== null && p.dca_price !== undefined && Number.isFinite(dcaPrice)) {
+  if (dcaPrice !== null) {
     const cell = createNode('td', 'text-right tabular-nums');
     const top = createNode('div', 'text-[#985506]');
     top.append(createNode('span', 'font-mono font-medium', formatUsdPrice(dcaPrice)), document.createTextNode(' -50%'));
@@ -211,55 +284,318 @@ function buildRiskTriggerCell(p) {
   return createNode('td', 'text-right tabular-nums text-[#526a73]', '—');
 }
 
+function buildPriceLadderVisual(p) {
+  const scanPrice = finiteOrNull(p.scan_price);
+  const avgPrice = finiteOrNull(p.avg_entry_price);
+  const tpPrice = finiteOrNull(p.tp_price);
+  const writeoffPrice = finiteOrNull(p.writeoff_price);
+  const dcaPrice = finiteOrNull(p.dca_price);
+  const lowerTrigger = writeoffPrice !== null ? writeoffPrice : dcaPrice;
+  const lowerLabel = writeoffPrice !== null ? '注销线' : '补仓线';
+
+  const markers = [];
+  if (lowerTrigger !== null) {
+    markers.push({
+      price: lowerTrigger,
+      label: lowerLabel,
+      color: writeoffPrice !== null ? '#7250ad' : '#b86c0e',
+    });
+  }
+  if (avgPrice !== null) {
+    markers.push({ price: avgPrice, label: '均价', color: '#526a73' });
+  }
+  if (tpPrice !== null) {
+    markers.push({ price: tpPrice, label: '止盈线', color: '#0a7052' });
+  }
+  if (scanPrice !== null) {
+    markers.push({ price: scanPrice, label: '巡检价', color: '#135d73', isCurrent: true });
+  }
+  if (markers.length < 2) return null;
+
+  const prices = markers.map(m => m.price);
+  const minP = Math.min(...prices);
+  const maxP = Math.max(...prices);
+  const span = maxP - minP;
+  if (!(span > 0)) return null;
+
+  const toPct = (price) => Math.max(2, Math.min(98, ((price - minP) / span) * 100));
+
+  const wrap = createNode('div', 'mt-3 mb-2');
+  const rail = createNode('div', 'relative h-5 flex items-center');
+  rail.setAttribute('aria-hidden', 'true');
+
+  const track = createNode('div', 'w-full h-[2px] bg-[#d4dfdc] rounded-sm');
+  rail.append(track);
+
+  if (avgPrice !== null && scanPrice !== null) {
+    const startPct = Math.min(toPct(avgPrice), toPct(scanPrice));
+    const endPct = Math.max(toPct(avgPrice), toPct(scanPrice));
+    const seg = createNode('div', 'absolute h-[3px] rounded-sm');
+    seg.style.left = `${startPct}%`;
+    seg.style.width = `${Math.max(1, endPct - startPct)}%`;
+    seg.style.backgroundColor = scanPrice >= avgPrice ? '#0a7052' : '#bd2b2b';
+    rail.append(seg);
+  }
+
+  for (const m of markers) {
+    const pos = toPct(m.price);
+    const dot = createNode(
+      'span',
+      m.isCurrent
+        ? 'absolute -translate-x-1/2 w-2.5 h-2.5 rounded-full border-2 border-white shadow-sm'
+        : 'absolute -translate-x-1/2 w-1.5 h-3 rounded-xs',
+    );
+    dot.style.left = `${pos}%`;
+    dot.style.backgroundColor = m.color;
+    dot.title = `${m.label} ${formatUsdPrice(m.price)}`;
+    rail.append(dot);
+  }
+
+  const legend = createNode('div', 'flex items-center justify-between gap-2 text-xs text-[#526a73] tabular-nums mt-0.5');
+  legend.append(
+    createNode('span', '', lowerTrigger !== null ? `${lowerLabel} ${formatUsdPrice(lowerTrigger)}` : `区间低 ${formatUsdPrice(minP)}`),
+    createNode('span', 'text-[#135d73] font-medium', scanPrice !== null ? `巡检 ${formatUsdPrice(scanPrice)}` : '待采样'),
+    createNode('span', '', tpPrice !== null ? `止盈 ${formatUsdPrice(tpPrice)}` : `区间高 ${formatUsdPrice(maxP)}`),
+  );
+
+  wrap.append(rail, legend);
+  return wrap;
+}
+
+function buildDetailStatCell(label, valueText, valueClass = 'text-[#102128]', subText = null) {
+  const box = createNode('div', 'py-1.5 sm:py-0 sm:px-3 first:sm:pl-0 last:sm:pr-0 min-w-0');
+  box.append(
+    createNode('div', 'text-xs text-[#526a73]', label),
+    createNode('div', `font-mono tabular-nums font-semibold mt-0.5 truncate ${valueClass}`, valueText),
+  );
+  if (subText) {
+    box.append(createNode('div', 'text-xs text-[#526a73] tabular-nums mt-0.5 truncate', subText));
+  }
+  return box;
+}
+
+function buildPositionDetailRow(p) {
+  const detailRow = createNode('tr', 'position-detail-row');
+  detailRow.id = `pos-detail-${p.symbol}`;
+  detailRow.dataset.detailFor = p.symbol;
+
+  const cell = createNode('td', 'detail-cell');
+  cell.colSpan = POSITIONS_COL_COUNT;
+
+  const stickyWrap = createNode('div', 'detail-pane-sticky');
+  const grid = createNode('div', 'grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 px-4 sm:px-5 py-3.5');
+
+  // Left: Price Ladder & Lifecycle Context
+  const ladderCol = createNode('div', 'lg:col-span-7 min-w-0');
+  const ladderHead = createNode('div', 'flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#dce6e3]');
+  const headLeft = createNode('div', 'flex items-center gap-2');
+  headLeft.append(
+    createNode('span', 'font-semibold text-[#102128]', `${p.symbol} 价格阶梯与仓位上下文`),
+    buildTierBadgeNode(p, 'font-sans'),
+  );
+  const headRight = createNode('div', 'flex items-center gap-3 text-xs text-[#526a73] tabular-nums');
+  headRight.append(
+    createNode('span', '', `估算市值 ${formatUsd(p.scan_notional)}`),
+  );
+  if (finiteOrNull(p.price_captured_at_ms) !== null) {
+    const sampleWrap = createNode('span', 'inline-flex items-center gap-1');
+    sampleWrap.append(
+      document.createTextNode('行情 '),
+      createTimeNode(Number(p.price_captured_at_ms), 'font-mono', formatBeijingShortDateTime),
+    );
+    headRight.append(sampleWrap);
+  }
+  ladderHead.append(headLeft, headRight);
+  ladderCol.append(ladderHead);
+
+  const visual = buildPriceLadderVisual(p);
+  if (visual) {
+    ladderCol.append(visual);
+  }
+
+  const writeoffPrice = finiteOrNull(p.writeoff_price);
+  const dcaPrice = finiteOrNull(p.dca_price);
+  const riskLabel = isClosingPosition(p)
+    ? '风险线'
+    : writeoffPrice !== null
+      ? '注销价 (T3 出清)'
+      : '补仓线 (-50%)';
+  const riskVal = isClosingPosition(p)
+    ? '待全平'
+    : writeoffPrice !== null
+      ? formatUsdPrice(writeoffPrice)
+      : formatUsdPrice(dcaPrice);
+  const riskClass = isClosingPosition(p)
+    ? 'text-[#985506]'
+    : writeoffPrice !== null
+      ? 'text-[#5c3d91]'
+      : dcaPrice !== null
+        ? 'text-[#985506]'
+        : 'text-[#526a73]';
+
+  const statsStrip = createNode(
+    'div',
+    'grid grid-cols-2 sm:grid-cols-5 gap-y-2.5 gap-x-4 sm:gap-x-0 sm:divide-x sm:divide-[#dce6e3] pt-2.5 mt-2 border-t border-[#e5eeeb]',
+  );
+  statsStrip.append(
+    buildDetailStatCell(riskLabel, riskVal, riskClass),
+    buildDetailStatCell('层级锚点', formatUsdPrice(p.tier_anchor_price), 'text-[#3f5760]'),
+    buildDetailStatCell('持仓均价', formatUsdPrice(p.avg_entry_price), 'text-[#3f5760]'),
+    buildDetailStatCell('最近巡检价', formatUsdPrice(p.scan_price), 'text-[#102128]'),
+    buildDetailStatCell(
+      '止盈触发价',
+      isClosingPosition(p) ? '待全平' : formatUsdPrice(p.tp_price),
+      isClosingPosition(p) ? 'text-[#985506]' : finiteOrNull(p.tp_price) !== null ? 'text-[#0a7052]' : 'text-[#526a73]',
+    ),
+  );
+  ladderCol.append(statsStrip);
+
+  if (finiteOrNull(p.updated_at_ms) !== null) {
+    const metaLine = createNode('div', 'mt-2 pt-2 border-t border-[#ebf1ef] flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#526a73] tabular-nums');
+    const updatedWrap = createNode('span', 'inline-flex items-center gap-1');
+    updatedWrap.append(
+      document.createTextNode('仓位更新时间 '),
+      createTimeNode(Number(p.updated_at_ms), 'font-mono', formatBeijingDateTime),
+    );
+    metaLine.append(
+      updatedWrap,
+      createNode('span', '', `已完成止盈批数 ${p.completed_batches}`),
+    );
+    ladderCol.append(metaLine);
+  }
+
+  // Right: Recent Associated Fills
+  const fillsCol = createNode('div', 'lg:col-span-5 lg:border-l lg:border-[#dce6e3] lg:pl-5 min-w-0 flex flex-col');
+  const fillsHead = createNode('div', 'flex items-center justify-between gap-2 pb-2 border-b border-[#dce6e3]');
+  fillsHead.append(createNode('span', 'font-semibold text-[#102128]', '近期关联成交'));
+
+  const inspectBtn = createNode(
+    'button',
+    'text-xs font-semibold text-[#135d73] hover:text-[#0e4a5c] underline decoration-dotted underline-offset-2 cursor-pointer',
+    '在成交明细中查看 →',
+  );
+  inspectBtn.type = 'button';
+  inspectBtn.dataset.inspectFillsSymbol = p.symbol;
+  fillsHead.append(inspectBtn);
+  fillsCol.append(fillsHead);
+
+  const symbolFills = getRecentFillsForSymbol(p.symbol, 4);
+  if (symbolFills.length === 0) {
+    fillsCol.append(
+      createNode(
+        'div',
+        'py-4 text-xs text-[#526a73]',
+        `最近 ${state.fillsLimit} 笔已加载成交窗口内无 ${p.symbol} 记录`,
+      ),
+    );
+  } else {
+    const list = createNode('div', 'divide-y divide-[#e5eeeb] mt-1');
+    for (const fill of symbolFills) {
+      const isBuy = fill.side === 'BUY';
+      const row = createNode('div', 'py-1.5 flex items-center justify-between gap-2 text-xs');
+      const left = createNode('div', 'flex items-center gap-2 min-w-0');
+      left.append(
+        createNode(
+          'span',
+          `px-1.5 py-0.5 rounded text-xs font-semibold shrink-0 ${
+            isBuy ? 'bg-[#e7f3f6] text-[#135d73]' : 'bg-[#fcecec] text-[#bd2b2b]'
+          }`,
+          isBuy ? '买入' : '卖出',
+        ),
+        createNode(
+          'span',
+          'font-mono tabular-nums text-[#3f5760] truncate',
+          `${formatUsdPrice(fill.price)} × ${formatQty(fill.qty)}`,
+        ),
+      );
+      const right = createNode('div', 'flex items-center gap-2.5 shrink-0 tabular-nums');
+      const valueText = isBuy
+        ? formatUsd(Number(fill.price) * Number(fill.qty))
+        : formatSignedUsd(fill.realized_pnl);
+      right.append(
+        createNode('span', `font-display font-semibold ${isBuy ? 'text-[#102128]' : pnlColorClass(fill.realized_pnl)}`, valueText),
+        createTimeNode(fill.traded_at_ms, 'font-mono text-[#526a73]', formatBeijingShortDateTime),
+      );
+      row.append(left, right);
+      list.append(row);
+    }
+    fillsCol.append(list);
+  }
+
+  grid.append(ladderCol, fillsCol);
+  stickyWrap.append(grid);
+  cell.append(stickyWrap);
+  detailRow.append(cell);
+  return detailRow;
+}
+
 function populatePositionRow(row, p) {
+  const metrics = computePositionMetrics(p);
+  const isExpanded = state.expandedSymbols.has(p.symbol);
+
   row.dataset.symbol = p.symbol;
   row.dataset.tier = String(p.tier);
-  row.dataset.scan_price = p.scan_price === null || p.scan_price === undefined ? '' : String(p.scan_price);
-  row.dataset.entry_notional = p.entry_notional === null || p.entry_notional === undefined ? '' : String(p.entry_notional);
-  row.dataset.estimated_unrealized_pnl =
-    p.estimated_unrealized_pnl === null || p.estimated_unrealized_pnl === undefined
-      ? ''
-      : String(p.estimated_unrealized_pnl);
-  row.className = state.highlightedSymbol === p.symbol ? 'row-locate-highlight' : '';
+  row.dataset.scan_price = finiteOrNull(p.scan_price) === null ? '' : String(p.scan_price);
+  row.dataset.tp_distance_pct = metrics.tp_distance_pct === null ? '' : String(metrics.tp_distance_pct);
+  row.dataset.risk_distance_pct = metrics.risk_distance_pct === null ? '' : String(metrics.risk_distance_pct);
+  row.dataset.entry_notional = finiteOrNull(p.entry_notional) === null ? '' : String(p.entry_notional);
+  row.dataset.estimated_unrealized_pnl = finiteOrNull(p.estimated_unrealized_pnl) === null
+    ? ''
+    : String(p.estimated_unrealized_pnl);
+  row.dataset.pnl_pct = metrics.pnl_pct === null ? '' : String(metrics.pnl_pct);
 
-  const symbolHeader = createNode('th', 'font-display', p.symbol);
+  const rowClasses = [];
+  if (state.highlightedSymbol === p.symbol) rowClasses.push('row-locate-highlight');
+  if (isExpanded) rowClasses.push('row-is-expanded');
+  row.className = rowClasses.join(' ');
+
+  const symbolHeader = createNode('th', 'font-display');
   symbolHeader.scope = 'row';
+  const expandBtn = createNode('button', 'row-expand-btn');
+  expandBtn.type = 'button';
+  expandBtn.dataset.expandSymbol = p.symbol;
+  expandBtn.setAttribute('aria-expanded', String(isExpanded));
+  expandBtn.setAttribute('aria-controls', `pos-detail-${p.symbol}`);
+  expandBtn.setAttribute('aria-label', `${isExpanded ? '收起' : '展开'} ${p.symbol} 价格阶梯与关联成交`);
+  const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  chevron.setAttribute('class', 'row-expand-chevron');
+  chevron.setAttribute('viewBox', '0 0 12 12');
+  chevron.setAttribute('fill', 'none');
+  chevron.setAttribute('stroke', 'currentColor');
+  chevron.setAttribute('stroke-width', '1.8');
+  chevron.setAttribute('stroke-linecap', 'round');
+  chevron.setAttribute('stroke-linejoin', 'round');
+  chevron.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M4.25 2.75 7.75 6l-3.5 3.25');
+  chevron.append(path);
+  expandBtn.append(chevron, createNode('span', '', p.symbol));
+  symbolHeader.append(expandBtn);
 
   const tierCell = createNode('td', '');
   tierCell.append(buildTierBadgeNode(p, 'font-sans'));
 
-  const tpCell = buildTakeProfitCell(p);
+  const tpCell = buildTakeProfitCell(p, metrics);
   const scanPriceStr = formatUsdPrice(p.scan_price);
   const scanHasPrice = scanPriceStr !== '—';
   const riskCell = buildRiskTriggerCell(p);
 
-  const unpnlCell = createNode('td', 'text-right font-display tabular-nums pr-4');
-  if (
-    p.estimated_unrealized_pnl !== null
-    && p.estimated_unrealized_pnl !== undefined
-    && Number.isFinite(Number(p.estimated_unrealized_pnl))
-  ) {
-    const pnlVal = Number(p.estimated_unrealized_pnl);
-    const pnlClass = pnlColorClass(pnlVal);
-    const avgEntryPrice = Number(p.avg_entry_price);
-    const scanPrice = Number(p.scan_price);
-    const pnlPct = (
-      p.avg_entry_price !== null
-      && p.avg_entry_price !== undefined
-      && Number.isFinite(avgEntryPrice)
-      && avgEntryPrice > 0
-      && p.scan_price !== null
-      && p.scan_price !== undefined
-      && Number.isFinite(scanPrice)
-    ) ? ((scanPrice - avgEntryPrice) / avgEntryPrice) * 100 : null;
-    unpnlCell.append(createNode('span', `font-bold ${pnlClass}`, formatSignedUsd(pnlVal)));
-    if (pnlPct !== null) {
-      unpnlCell.append(createNode('span', `text-xs ml-1.5 font-medium ${pnlClass}`, formatSignedPercent(pnlPct)));
-    }
-  } else {
-    unpnlCell.textContent = '—';
-    unpnlCell.className = 'text-right font-display tabular-nums pr-4 text-[#526a73]';
-  }
+  const unpnlVal = finiteOrNull(p.estimated_unrealized_pnl);
+  const unpnlCell = createNode(
+    'td',
+    unpnlVal !== null
+      ? `text-right font-display tabular-nums font-bold ${pnlColorClass(unpnlVal)}`
+      : 'text-right font-display tabular-nums text-[#526a73]',
+    unpnlVal !== null ? formatSignedUsd(unpnlVal) : '—',
+  );
+
+  const pnlPctCell = createNode(
+    'td',
+    metrics.pnl_pct !== null
+      ? `text-right font-display tabular-nums font-semibold pr-4 ${pnlColorClass(metrics.pnl_pct)}`
+      : 'text-right font-display tabular-nums pr-4 text-[#526a73]',
+    metrics.pnl_pct !== null ? formatSignedPercent(metrics.pnl_pct) : '—',
+  );
 
   row.replaceChildren(
     symbolHeader,
@@ -277,12 +613,62 @@ function populatePositionRow(row, p) {
     createNode('td', 'text-right font-mono tabular-nums text-[#3f5760]', formatQty(p.qty)),
     createNode('td', 'text-right font-display tabular-nums text-[#102128] font-semibold', formatUsd(p.entry_notional)),
     unpnlCell,
+    pnlPctCell,
   );
   return row;
 }
 
+export function togglePositionDetail(symbol) {
+  if (!symbol) return;
+  const tbody = document.getElementById('position-table-body');
+  if (!tbody) return;
+
+  const mainRow = Array.from(tbody.rows).find(r => r.dataset.symbol === symbol);
+  if (!mainRow) return;
+
+  const existingDetail = Array.from(tbody.rows).find(r => r.dataset.detailFor === symbol);
+  const expandBtn = mainRow.querySelector('[data-expand-symbol]');
+
+  if (state.expandedSymbols.has(symbol)) {
+    state.expandedSymbols.delete(symbol);
+    mainRow.classList.remove('row-is-expanded');
+    if (expandBtn) {
+      expandBtn.setAttribute('aria-expanded', 'false');
+      expandBtn.setAttribute('aria-label', `展开 ${symbol} 价格阶梯与关联成交`);
+    }
+    if (existingDetail) existingDetail.remove();
+  } else {
+    const position = state.allPositions.find(item => item.symbol === symbol);
+    if (!position) return;
+    state.expandedSymbols.add(symbol);
+    mainRow.classList.add('row-is-expanded');
+    if (expandBtn) {
+      expandBtn.setAttribute('aria-expanded', 'true');
+      expandBtn.setAttribute('aria-label', `收起 ${symbol} 价格阶梯与关联成交`);
+    }
+    const detailRow = buildPositionDetailRow(position);
+    if (existingDetail) {
+      existingDetail.replaceWith(detailRow);
+    } else {
+      mainRow.after(detailRow);
+    }
+  }
+
+  const query = getSearchQuery();
+  const sorted = getFilteredSortedPositions(query);
+  saveRenderSnapshot(tbody, buildPositionsRenderKey(sorted, query));
+}
+
 function reorderRowsInPlace(tbody, sortKey, sortType, direction) {
-  const rows = Array.from(tbody.rows).filter(row => row.dataset.symbol);
+  const detailBySymbol = new Map();
+  const rows = [];
+  for (const row of Array.from(tbody.rows)) {
+    if (row.dataset.symbol) {
+      rows.push(row);
+    } else if (row.dataset.detailFor) {
+      detailBySymbol.set(row.dataset.detailFor, row);
+    }
+  }
   if (rows.length <= 1) return;
 
   rows.sort((rowA, rowB) => {
@@ -300,24 +686,20 @@ function reorderRowsInPlace(tbody, sortKey, sortType, direction) {
 
   const canMoveBefore = typeof tbody.moveBefore === 'function';
   for (const row of rows) {
+    const pairedDetail = detailBySymbol.get(row.dataset.symbol);
     if (canMoveBefore) {
       tbody.moveBefore(row, null);
+      if (pairedDetail) tbody.moveBefore(pairedDetail, null);
     } else {
       tbody.appendChild(row);
+      if (pairedDetail) tbody.appendChild(pairedDetail);
     }
   }
 }
 
-export function handleSort(key) {
-  if (state.currentSortKey === key) {
-    state.currentSortDirection = state.currentSortDirection === 'asc' ? 'desc' : 'asc';
-  } else {
-    state.currentSortKey = key;
-    state.currentSortDirection = key === 'symbol' ? 'asc' : 'desc';
-  }
-
+export function syncSortHeaders() {
   const sortHeaders = document.querySelectorAll('#positions-table thead th[id^="th-"]');
-  let activeLabel = key;
+  let activeLabel = state.currentSortKey;
   let activeType = 'number';
 
   sortHeaders.forEach(th => {
@@ -330,7 +712,19 @@ export function handleSort(key) {
       th.removeAttribute('aria-sort');
     }
   });
+  return { activeLabel, activeType };
+}
 
+export function handleSort(key) {
+  if (state.currentSortKey === key) {
+    state.currentSortDirection = state.currentSortDirection === 'asc' ? 'desc' : 'asc';
+  } else {
+    state.currentSortKey = key;
+    state.currentSortDirection = ASC_DEFAULT_SORT_KEYS.has(key) ? 'asc' : 'desc';
+  }
+  persistViewState();
+
+  const { activeLabel, activeType } = syncSortHeaders();
   const tbody = document.getElementById('position-table-body');
   const existingDataRows = Array.from(tbody.rows).filter(row => row.dataset.symbol);
   if (existingDataRows.length > 0) {
@@ -370,7 +764,7 @@ export function syncToolbarFilterStatus() {
       parts.push(`盈亏: ${PNL_FILTER_LABELS[state.currentPnlFilter] || state.currentPnlFilter}`);
     }
   }
-  if (query && (state.currentView === 'positions' || state.currentView === 'fills')) {
+  if (query && (state.currentView === 'positions' || state.currentView === 'fills' || state.currentView === 'ranking')) {
     parts.push(`标的: ${query}`);
   }
 
@@ -380,8 +774,7 @@ export function syncToolbarFilterStatus() {
   }
 }
 
-export function filterTier(tier) {
-  state.currentTierFilter = tier;
+export function syncFilterButtons() {
   [
     ['all', 'ALL'],
     ['t1', 'T1'],
@@ -392,14 +785,9 @@ export function filterTier(tier) {
   ].forEach(([suffix, val]) => {
     const btn = document.getElementById(`filter-${suffix}`);
     if (btn) {
-      btn.setAttribute('aria-pressed', String(val === tier));
+      btn.setAttribute('aria-pressed', String(val === state.currentTierFilter));
     }
   });
-  renderPositions();
-}
-
-export function filterPnl(pnl) {
-  state.currentPnlFilter = pnl;
   [
     ['all', 'ALL'],
     ['profit', 'PROFIT'],
@@ -407,9 +795,22 @@ export function filterPnl(pnl) {
   ].forEach(([suffix, val]) => {
     const btn = document.getElementById(`pnl-filter-${suffix}`);
     if (btn) {
-      btn.setAttribute('aria-pressed', String(val === pnl));
+      btn.setAttribute('aria-pressed', String(val === state.currentPnlFilter));
     }
   });
+}
+
+export function filterTier(tier, { persist = true } = {}) {
+  state.currentTierFilter = tier;
+  syncFilterButtons();
+  if (persist) persistViewState();
+  renderPositions();
+}
+
+export function filterPnl(pnl, { persist = true } = {}) {
+  state.currentPnlFilter = pnl;
+  syncFilterButtons();
+  if (persist) persistViewState();
   renderPositions();
 }
 
@@ -438,7 +839,7 @@ export function renderPositions() {
   if (!state.ledgerAvailable) {
     const key = 'WAIT';
     if (isRenderUnchanged(tbody, key)) return;
-    showTableMessage(tbody, 9, 'py-12 text-center text-[#526a73] font-sans', '等待账本数据');
+    showTableMessage(tbody, POSITIONS_COL_COUNT, 'py-12 text-center text-[#526a73] font-sans', '等待账本数据');
     summaryEl.textContent = '托管持仓: —';
     saveRenderSnapshot(tbody, key);
     updateTableScrollAffordance();
@@ -447,7 +848,7 @@ export function renderPositions() {
   if (state.allPositions.length === 0) {
     const key = 'EMPTY';
     if (isRenderUnchanged(tbody, key)) return;
-    showTableMessage(tbody, 9, 'py-12 text-center text-[#526a73] font-sans', '暂无托管持仓记录');
+    showTableMessage(tbody, POSITIONS_COL_COUNT, 'py-12 text-center text-[#526a73] font-sans', '暂无托管持仓记录');
     summaryEl.textContent = '托管持仓: 0 个标的';
     saveRenderSnapshot(tbody, key);
     updateTableScrollAffordance();
@@ -463,7 +864,7 @@ export function renderPositions() {
   }
 
   if (filtered.length === 0) {
-    showTableMessage(tbody, 9, 'py-10 text-center text-[#526a73] font-sans', '无符合当前筛选条件的托管标的', {
+    showTableMessage(tbody, POSITIONS_COL_COUNT, 'py-10 text-center text-[#526a73] font-sans', '无符合当前筛选条件的托管标的', {
       withResetBtn: true,
     });
     summaryEl.textContent = `显示 0 / ${state.allPositions.length} 个托管标的`;
@@ -479,20 +880,16 @@ export function renderPositions() {
     }
   }
 
-  const sameSequence = existingBySymbol.size === filtered.length
-    && Array.from(tbody.rows).every((row, idx) => row.dataset.symbol === filtered[idx].symbol);
-
-  if (sameSequence) {
-    filtered.forEach((p, idx) => {
-      populatePositionRow(tbody.rows[idx], p);
-    });
-  } else {
-    const rows = filtered.map(p => {
-      const row = existingBySymbol.get(p.symbol) || document.createElement('tr');
-      return populatePositionRow(row, p);
-    });
-    tbody.replaceChildren(...rows);
+  const nextNodes = [];
+  for (const p of filtered) {
+    const row = existingBySymbol.get(p.symbol) || document.createElement('tr');
+    populatePositionRow(row, p);
+    nextNodes.push(row);
+    if (state.expandedSymbols.has(p.symbol)) {
+      nextNodes.push(buildPositionDetailRow(p));
+    }
   }
+  tbody.replaceChildren(...nextNodes);
 
   summaryEl.textContent = `显示 ${filtered.length} / ${state.allPositions.length} 个托管标的`;
   saveRenderSnapshot(tbody, key);
@@ -556,8 +953,16 @@ function renderFillGroup(listId, countId, fills, side, totalCount = fills.length
 
     const item = createNode('article', 'py-3 flex items-center justify-between gap-4 text-xs');
     const identity = createNode('div', 'min-w-0');
+    const symbolWrap = createNode('div', 'min-w-0');
+    symbolWrap.append(
+      buildSymbolLocateButton(
+        fill.symbol,
+        'font-display font-semibold text-[#102128] truncate',
+        '在持仓工作台中定位',
+      ),
+    );
     identity.append(
-      createNode('p', 'font-display font-semibold text-[#102128] truncate', fill.symbol),
+      symbolWrap,
       createNode(
         'p',
         'text-[#526a73] text-xs mt-0.5 font-mono tabular-nums',

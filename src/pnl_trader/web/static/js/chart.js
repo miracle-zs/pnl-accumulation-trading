@@ -7,7 +7,7 @@ import {
   formatBeijingHm,
   formatBeijingShortDateTime,
   formatBeijingDateHm,
-} from './renderers.js?v=20261128-3';
+} from './renderers.js?v=20261202-1';
 
 let activeHoverIndex = null;
 let lastTooltipIndex = null;
@@ -592,7 +592,7 @@ function updateStaticChartDom(canvas, points, period, step) {
   const isPositive = endEquity >= startEquity;
   indicatorEl.style.backgroundColor = isPositive ? '#34d399' : '#f87171';
 
-  const decimals = Math.max(2, stepPrecision(step || 1));
+  const decimals = Math.max(2, stepPrecision(step));
   if (points.length === 1) {
     const valStr = formatChartUsd(startEquity, decimals);
     canvas.setAttribute(
@@ -876,6 +876,15 @@ export function setChartVisualState(mode, message = '') {
   }
 }
 
+function syncChartAxisFooterPadding(geometry) {
+  const footer = document.getElementById('chart-axis-footer');
+  if (!footer) return;
+  const padLeft = geometry?.paddingLeft ?? 68;
+  const padRight = geometry?.paddingRight ?? 18;
+  footer.style.setProperty('--chart-pad-left', `${padLeft}px`);
+  footer.style.setProperty('--chart-pad-right', `${padRight}px`);
+}
+
 export function renderRetinaChart(points, period = null) {
   const canvas = document.getElementById('equity-canvas');
   const container = document.getElementById('canvas-container');
@@ -903,6 +912,7 @@ export function renderRetinaChart(points, period = null) {
   }
 
   currentGeometry = drawChartFrame(canvas, container, safePoints, activeHoverIndex, { forceStatic: true });
+  syncChartAxisFooterPadding(currentGeometry);
   updateStaticChartDom(canvas, safePoints, resolvedPeriod, currentGeometry?.step ?? 1);
 
   if (currentGeometry && activeHoverIndex !== null) {

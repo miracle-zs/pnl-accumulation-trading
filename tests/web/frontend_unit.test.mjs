@@ -149,6 +149,33 @@ class FakeElement {
     this._textContent = '';
     this.append(...nodes);
   }
+  after(node) {
+    if (!this.parentNode || !node) return;
+    if (node.parentNode) {
+      const oldIdx = node.parentNode.children.indexOf(node);
+      if (oldIdx >= 0) node.parentNode.children.splice(oldIdx, 1);
+    }
+    const idx = this.parentNode.children.indexOf(this);
+    if (idx >= 0) {
+      this.parentNode.children.splice(idx + 1, 0, node);
+      node.parentNode = this.parentNode;
+    }
+  }
+  remove() {
+    if (!this.parentNode) return;
+    const idx = this.parentNode.children.indexOf(this);
+    if (idx >= 0) this.parentNode.children.splice(idx, 1);
+    this.parentNode = null;
+  }
+  replaceWith(node) {
+    if (!this.parentNode || !node) return;
+    const idx = this.parentNode.children.indexOf(this);
+    if (idx >= 0) {
+      this.parentNode.children.splice(idx, 1, node);
+      node.parentNode = this.parentNode;
+      this.parentNode = null;
+    }
+  }
   addEventListener(type, fn) {
     if (!this.listeners.has(type)) this.listeners.set(type, []);
     this.listeners.get(type).push(fn);
@@ -183,6 +210,8 @@ function matchesSelector(el, selector) {
   if (selector.startsWith('#positions-table thead th[id^="th-"]')) {
     return el.tagName === 'TH' && el.id.startsWith('th-');
   }
+  if (selector === '[data-expand-symbol]') return Boolean(el.dataset.expandSymbol || el.attributes.has('data-expand-symbol'));
+  if (selector === '[data-reset-filters]') return Boolean(el.dataset.resetFilters || el.attributes.has('data-reset-filters'));
   if (selector === '.period-btn') return el.classList.contains('period-btn');
   if (selector === '.table-shell-wrap') return el.classList.contains('table-shell-wrap');
   if (selector === '.table-shell') return el.classList.contains('table-shell');
@@ -194,6 +223,9 @@ function createFakeDomFromHtml(htmlText) {
     _byId: new Map(),
     body: null,
     createElement(tag) {
+      return new FakeElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
       return new FakeElement(tag, doc);
     },
     createTextNode(text) {
@@ -223,7 +255,7 @@ function createFakeDomFromHtml(htmlText) {
     'kpi-position-status', 'kpi-actual-leverage', 'kpi-notional', 'kpi-margin-cushion',
     'equity-snapshot-status', 'canvas-container', 'equity-canvas', 'chart-empty-overlay',
     'chart-sr-status', 'chart-tooltip', 'tooltip-time', 'tooltip-indicator', 'tooltip-val',
-    'tooltip-delta', 'chart-start-time', 'chart-latest-time', 'drawdown-period',
+    'tooltip-delta', 'chart-axis-footer', 'chart-start-time', 'chart-latest-time', 'drawdown-period',
     'max-drawdown', 'max-drawdown-pct', 'current-drawdown-pct', 'execution-issue-count',
     'execution-issues', 'execution-issues-hint', 'tier-total-badge', 'exposure-priced-count',
     'bar-t1', 'bar-t2', 'bar-t21', 'bar-t3', 'bar-t31',
@@ -237,7 +269,7 @@ function createFakeDomFromHtml(htmlText) {
     'active-filter-text', 'btn-clear-filters', 'view-positions', 'positions-sort-status',
     'positions-table', 'position-table-body', 'view-fills', 'buy-fills-count',
     'buy-fills-list', 'sell-fills-count', 'sell-fills-list', 'view-ranking',
-    'ranking-container', 'position-footer', 'position-summary-text', 'table-scroll-hint',
+    'ranking-subtitle', 'ranking-container', 'position-footer', 'position-summary-text', 'table-scroll-hint',
   ];
   for (const id of ids) {
     const tag = id.includes('list') && id !== 'tier-exposure-list' && id !== 'losers-list' ? 'div'
@@ -263,8 +295,11 @@ function createFakeDomFromHtml(htmlText) {
     ['symbol', 'string'],
     ['tier', 'number'],
     ['scan_price', 'number'],
+    ['tp_distance_pct', 'number'],
+    ['risk_distance_pct', 'number'],
     ['entry_notional', 'number'],
     ['estimated_unrealized_pnl', 'number'],
+    ['pnl_pct', 'number'],
   ]) {
     const th = doc.createElement('th');
     th.setAttribute('id', `th-${k}`);
@@ -293,7 +328,24 @@ function createFakeDomFromHtml(htmlText) {
 
 const htmlText = fs.readFileSync(path.join(staticDir, 'index.html'), 'utf8');
 globalThis.document = createFakeDomFromHtml(htmlText);
-globalThis.window = { devicePixelRatio: 1 };
+const fakeStorage = new Map();
+globalThis.window = {
+  devicePixelRatio: 1,
+  location: { pathname: '/', search: '', hash: '' },
+  history: {
+    replaceState(_state, _title, url) {
+      const parsed = new URL(url, 'http://localhost');
+      globalThis.window.location.pathname = parsed.pathname;
+      globalThis.window.location.search = parsed.search;
+      globalThis.window.location.hash = parsed.hash;
+    },
+  },
+  localStorage: {
+    getItem: (k) => (fakeStorage.has(k) ? fakeStorage.get(k) : null),
+    setItem: (k, v) => { fakeStorage.set(k, String(v)); },
+    clear: () => { fakeStorage.clear(); },
+  },
+};
 
 const renderers = await import(path.join(staticDir, 'js/renderers.js'));
 const chart = await import(path.join(staticDir, 'js/chart.js'));
@@ -455,6 +507,7 @@ test('renderPositions distinguishes CLOSING badges, formats missing prices clean
 
 test('renderExecutionIssues places critical issues before informational ones and renderRanking uses flat hairline rows', () => {
   renderers.state.ledgerAvailable = true;
+  renderers.state.searchQuery = '';
   renderers.renderExecutionIssues([
     { symbol: 'DOGEUSDT', category: 'PRICE_MISSING', detail: 'missing price', occurred_at_ms: 2000 },
     { symbol: 'ORDIUSDT', category: 'ORDER_REJECTED', detail: 'rejected', occurred_at_ms: 1000 },
@@ -569,4 +622,149 @@ test('renderPositions renders risk distances, supports REDUCING/CLOSING/PnL filt
   assert.equal(document.getElementById('tier-cnt-reducing').textContent, '4 币');
   assert.equal(document.getElementById('bar-t21').style.width, '10%');
   assert.equal(document.getElementById('bar-t31').style.width, '10%');
+});
+
+test('risk/TP/pnl_pct sorting, inline row detail expansion, fills locate buttons, ranking filter, and state persistence', () => {
+  renderers.state.ledgerAvailable = true;
+  renderers.state.currentTierFilter = 'ALL';
+  renderers.state.currentPnlFilter = 'ALL';
+  renderers.state.searchQuery = '';
+  renderers.state.expandedSymbols.clear();
+  renderers.state.rawBuyFills = [
+    { symbol: 'BTCUSDT', side: 'BUY', price: 60000, qty: 0.01, realized_pnl: 0, commission: 0.02, commission_asset: 'USDT', traded_at_ms: 1700000001000 },
+  ];
+  renderers.state.rawSellFills = [
+    { symbol: 'ETHUSDT', side: 'SELL', price: 3200, qty: 0.1, realized_pnl: 20, commission: 0.03, commission_asset: 'USDT', traded_at_ms: 1700000002000 },
+  ];
+  renderers.state.allPositions = [
+    {
+      symbol: 'BTCUSDT',
+      tier: 1,
+      lifecycle: 'OPEN',
+      tier_label: 'Tier 1',
+      completed_batches: 0,
+      avg_entry_price: 60000,
+      tier_anchor_price: 60000,
+      scan_price: 62400,
+      tp_price: 63000,
+      dca_price: 30000,
+      writeoff_price: null,
+      qty: 0.01,
+      entry_notional: 600,
+      scan_notional: 624,
+      price_captured_at_ms: 1700000003000,
+      updated_at_ms: 1700000001000,
+      estimated_unrealized_pnl: 24,
+    },
+    {
+      symbol: 'DOGEUSDT',
+      tier: 3,
+      lifecycle: 'OPEN',
+      tier_label: 'Tier 3',
+      completed_batches: 0,
+      avg_entry_price: 0.2,
+      tier_anchor_price: 0.15,
+      scan_price: 0.055,
+      tp_price: 0.21,
+      dca_price: null,
+      writeoff_price: 0.05,
+      qty: 100,
+      entry_notional: 20,
+      scan_notional: 5.5,
+      price_captured_at_ms: 1700000003000,
+      updated_at_ms: 1700000001000,
+      estimated_unrealized_pnl: -14.5,
+    },
+    {
+      symbol: 'SOLUSDT',
+      tier: 3,
+      lifecycle: 'CLOSING',
+      tier_label: 'Tier 3 · 待全平',
+      completed_batches: 0,
+      avg_entry_price: 150,
+      tier_anchor_price: 140,
+      scan_price: 140,
+      tp_price: null,
+      dca_price: null,
+      writeoff_price: null,
+      qty: 1,
+      entry_notional: 150,
+      scan_notional: 140,
+      price_captured_at_ms: 1700000003000,
+      updated_at_ms: 1700000001000,
+      estimated_unrealized_pnl: -10,
+    },
+  ];
+
+  renderers.state.currentSortKey = 'tier';
+  renderers.state.currentSortDirection = 'desc';
+  renderers.renderPositions();
+  const tbody = document.getElementById('position-table-body');
+
+  // Sort by risk_distance_pct defaults to ascending: DOGEUSDT (~9.1% buffer) before BTCUSDT (~51.9%), CLOSING sinks last
+  renderers.handleSort('risk_distance_pct');
+  assert.equal(renderers.state.currentSortDirection, 'asc');
+  assert.deepEqual(tbody.rows.map(r => r.dataset.symbol), ['DOGEUSDT', 'BTCUSDT', 'SOLUSDT']);
+
+  // Expand DOGEUSDT row and verify price ladder & paired movement across sort
+  renderers.togglePositionDetail('DOGEUSDT');
+  assert.equal(tbody.rows.length, 4);
+  assert.equal(tbody.rows[1].dataset.detailFor, 'DOGEUSDT');
+  assert.ok(tbody.rows[1].textContent.includes('层级锚点'));
+  assert.ok(tbody.rows[1].textContent.includes('$0.15'));
+
+  // Sort by tp_distance_pct defaults to ascending: BTCUSDT (~0.96% to TP) first, DOGEUSDT second with its detail row right beneath it!
+  renderers.handleSort('tp_distance_pct');
+  assert.equal(renderers.state.currentSortDirection, 'asc');
+  assert.equal(tbody.rows[0].dataset.symbol, 'BTCUSDT');
+  assert.equal(tbody.rows[1].dataset.symbol, 'DOGEUSDT');
+  assert.equal(tbody.rows[2].dataset.detailFor, 'DOGEUSDT');
+  assert.equal(tbody.rows[3].dataset.symbol, 'SOLUSDT');
+
+  // Sort by pnl_pct defaults to descending: BTCUSDT (+4%) -> SOLUSDT (-6.67%) -> DOGEUSDT (-72.5%)
+  renderers.handleSort('pnl_pct');
+  assert.equal(renderers.state.currentSortDirection, 'desc');
+  assert.equal(tbody.rows[0].dataset.symbol, 'BTCUSDT');
+  assert.equal(tbody.rows[1].dataset.symbol, 'SOLUSDT');
+  assert.equal(tbody.rows[2].dataset.symbol, 'DOGEUSDT');
+  assert.equal(tbody.rows[3].dataset.detailFor, 'DOGEUSDT');
+
+  // Fills render clickable locate buttons
+  renderers.renderFills(renderers.state.rawBuyFills, renderers.state.rawSellFills);
+  const buyList = document.getElementById('buy-fills-list');
+  assert.equal(buyList.children[0].children[0].children[0].children[0].dataset.locateSymbol, 'BTCUSDT');
+
+  // Ranking filters by searchQuery while preserving true Top-10 rank
+  renderers.state.searchQuery = 'ETH';
+  renderers.renderRanking(
+    [
+      { symbol: 'BTCUSDT', realized_gross: 100 },
+      { symbol: 'ETHUSDT', realized_gross: 50 },
+    ],
+    0,
+  );
+  const ranking = document.getElementById('ranking-container');
+  assert.equal(ranking.children.length, 1);
+  assert.ok(ranking.children[0].textContent.includes('#2'));
+  assert.ok(document.getElementById('ranking-subtitle').textContent.includes('匹配 1 / 2'));
+
+  // URL + localStorage persistence round-trip (URL overrides localStorage, invalid values ignored)
+  window.localStorage.clear();
+  renderers.state.currentPeriod = '30d';
+  renderers.state.currentView = 'fills';
+  renderers.state.fillsLimit = 50;
+  renderers.state.searchQuery = 'BTC';
+  renderers.persistViewState();
+  assert.ok(window.location.search.includes('period=30d'));
+  assert.ok(window.location.search.includes('view=fills'));
+  assert.ok(window.location.search.includes('limit=50'));
+  assert.ok(window.location.search.includes('q=BTC'));
+
+  window.location.search = '?period=24h&tier=INVALID&sort=risk_distance_pct&dir=asc';
+  renderers.hydratePersistedState();
+  assert.equal(renderers.state.currentPeriod, '24h');
+  assert.equal(renderers.state.currentView, 'fills'); // restored from localStorage
+  assert.equal(renderers.state.currentTierFilter, 'ALL'); // invalid URL value rejected
+  assert.equal(renderers.state.currentSortKey, 'risk_distance_pct');
+  assert.equal(renderers.state.currentSortDirection, 'asc');
 });

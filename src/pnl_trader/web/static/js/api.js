@@ -1,9 +1,11 @@
 // API Fetching and Data Synchronization Service
 
-import { renderRetinaChart, setChartVisualState } from './chart.js?v=20261128-3';
+import { renderRetinaChart, setChartVisualState } from './chart.js?v=20261202-1';
 import {
   state,
+  POSITIONS_COL_COUNT,
   PERIOD_LABELS,
+  persistViewState,
   formatBeijingTime,
   renderSnapshotStatusFromState,
   renderTradingUptime,
@@ -19,7 +21,7 @@ import {
   renderExecutionIssues,
   renderFills,
   renderRanking,
-} from './renderers.js?v=20261128-3';
+} from './renderers.js?v=20261202-1';
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -59,7 +61,7 @@ export function abortInFlightRequests() {
   }
   if (equityAbortController) {
     equityAbortController.abort();
-    const fallbackPeriod = state.displayedPeriod || '7d';
+    const fallbackPeriod = state.displayedPeriod;
     state.currentPeriod = fallbackPeriod;
     syncPeriodButtons(fallbackPeriod);
     setChartVisualState('ready');
@@ -89,6 +91,7 @@ export async function fetchFills(limit) {
   const prevLimit = state.fillsLimit;
   state.fillsLimit = limit;
   syncFillsLimitButtons(limit);
+  persistViewState();
 
   try {
     const encodedLimit = encodeURIComponent(limit);
@@ -109,6 +112,9 @@ export async function fetchFills(limit) {
     state.rawSellFills = sellFills;
     if (seq >= latestFillsEventSeq) {
       renderFills(state.rawBuyFills, state.rawSellFills);
+      if (state.expandedSymbols.size > 0) {
+        renderPositions();
+      }
     }
     return { ok: true, aborted: false };
   } catch (err) {
@@ -118,6 +124,7 @@ export async function fetchFills(limit) {
     latestFillsEventSeq = Math.max(latestFillsEventSeq, seq);
     state.fillsLimit = prevLimit;
     syncFillsLimitButtons(prevLimit);
+    persistViewState();
     const errDetail = formatFetchError(err, { isNetworkPhase: true });
     showErrorBanner('fills', `加载最近 ${limit} 笔成交明细失败（${errDetail}）。`, seq);
     return { ok: false, aborted: false };
@@ -214,7 +221,7 @@ function renderInitialFailurePlaceholders(errDetail) {
   const tbody = document.getElementById('position-table-body');
   const row = document.createElement('tr');
   const cell = document.createElement('td');
-  cell.colSpan = 9;
+  cell.colSpan = POSITIONS_COL_COUNT;
   cell.className = 'py-12 text-center text-[#bd2b2b] font-sans';
   cell.append(buildRetryMessageNode('inline-flex items-center gap-1', `持仓数据加载失败（${errDetail}）`));
   row.append(cell);
@@ -270,7 +277,7 @@ function applyEquity(eq) {
   state.displayedPeriod = eq.period;
   state.currentPeriod = eq.period;
   syncPeriodButtons(eq.period);
-  state.chartHistoryPoints = Array.isArray(eq.points) ? eq.points : [];
+  state.chartHistoryPoints = eq.points;
   renderDrawdown(eq);
   renderEquitySummary(eq);
   renderRetinaChart(state.chartHistoryPoints, eq.period);
@@ -306,10 +313,11 @@ export async function fetchEquity(period) {
     }
     latestEquityEventSeq = Math.max(latestEquityEventSeq, seq);
     const errDetail = formatFetchError(err, { isNetworkPhase: true });
-    const fallbackPeriod = state.displayedPeriod || '7d';
+    const fallbackPeriod = state.displayedPeriod;
     const fallbackLabel = PERIOD_LABELS[fallbackPeriod] || fallbackPeriod;
     state.currentPeriod = fallbackPeriod;
     syncPeriodButtons(fallbackPeriod);
+    persistViewState();
     setChartVisualState('ready');
 
     setEquityPeriodErrorStatus(period, fallbackPeriod, errDetail);
@@ -443,7 +451,7 @@ export async function fetchData() {
     renderTradingUptime();
 
     state.ledgerAvailable = ov.status === 'LOCAL_LEDGER_ONLY';
-    const pendingCloseFills = ov.pending_close_fill_count ?? 0;
+    const pendingCloseFills = ov.pending_close_fill_count;
 
     if (!state.ledgerAvailable) {
       setStatusBadge('status-shell-warn', '等待账本数据', '等待 state.sqlite3 生成');
@@ -463,20 +471,23 @@ export async function fetchData() {
       applyEquity(eq);
     }
 
-    renderRanking(an.symbols, pendingCloseFills);
+    state.rankingSymbols = an.symbols;
+    state.pendingCloseFills = pendingCloseFills;
+    renderRanking(state.rankingSymbols, state.pendingCloseFills);
     renderCosts(an.costs);
     renderExecutionIssues(an.execution_issues);
 
     renderTierExposure(td.exposure);
     renderTierBars(td);
 
+    state.rawBuyFills = buyFills;
+    state.rawSellFills = sellFills;
+
     state.allPositions = positions;
     renderPositions();
     renderLosingPositions(state.allPositions);
     updatePositionStatusKpi(state.allPositions);
 
-    state.rawBuyFills = buyFills;
-    state.rawSellFills = sellFills;
     if (seq >= latestFillsEventSeq) {
       renderFills(state.rawBuyFills, state.rawSellFills);
     }

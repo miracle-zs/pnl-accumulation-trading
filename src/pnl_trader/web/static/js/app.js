@@ -9,20 +9,27 @@ import {
   abortInFlightRequests,
   setRetryHandler,
   setOfflineBadge,
-} from './api.js?v=20261128-3';
-import { initChartResizeObserver, renderRetinaChart } from './chart.js?v=20261128-3';
+} from './api.js?v=20261202-1';
+import { initChartResizeObserver, renderRetinaChart } from './chart.js?v=20261202-1';
 import {
   state,
+  hydratePersistedState,
+  persistViewState,
   formatBeijingHm,
   renderTradingUptime,
   renderPositions,
+  renderRanking,
   handleSort,
+  syncSortHeaders,
+  syncFilterButtons,
+  syncToolbarFilterStatus,
+  togglePositionDetail,
   filterTier,
   filterPnl,
   renderFills,
   updateTableScrollAffordance,
   updateExecutionIssuesScrollHint,
-} from './renderers.js?v=20261128-3';
+} from './renderers.js?v=20261202-1';
 
 const SLOT_MS = 900_000;
 const FOCUSABLE_SELECTOR =
@@ -82,7 +89,7 @@ function updateCountdown() {
   }
 }
 
-function switchView(view, { skipScrollIntoView = false } = {}) {
+function switchView(view, { skipScrollIntoView = false, persist = true } = {}) {
   state.currentView = view;
   const tabs = ['positions', 'fills', 'ranking'];
   tabs.forEach(v => {
@@ -114,14 +121,21 @@ function switchView(view, { skipScrollIntoView = false } = {}) {
   if (pnlGroup) pnlGroup.classList.toggle('hidden', view !== 'positions');
   const fillsLimitGroup = document.getElementById('fills-limit-group');
   if (fillsLimitGroup) fillsLimitGroup.classList.toggle('hidden', view !== 'fills');
-  document.getElementById('positions-toolbar').style.display = (view === 'positions' || view === 'fills') ? 'flex' : 'none';
+  document.getElementById('positions-toolbar').style.display = 'flex';
   document.getElementById('position-footer').classList.toggle('hidden', view !== 'positions');
+
+  if (persist) {
+    persistViewState();
+  }
 
   if (view === 'positions') {
     renderPositions();
     updateTableScrollAffordance();
   } else if (view === 'fills') {
     renderFills(state.rawBuyFills, state.rawSellFills);
+  } else if (view === 'ranking') {
+    syncToolbarFilterStatus();
+    renderRanking(state.rankingSymbols, state.pendingCloseFills);
   }
 }
 
@@ -148,8 +162,7 @@ function focusSymbolInWorkbench(rawSymbol) {
   if (targetView === 'positions') {
     state.currentTierFilter = 'ALL';
     state.currentPnlFilter = 'ALL';
-    filterTier('ALL');
-    filterPnl('ALL');
+    syncFilterButtons();
   }
 
   state.highlightedSymbol = symbol;
@@ -164,7 +177,7 @@ function focusSymbolInWorkbench(rawSymbol) {
     }
   }, 2400);
 
-  switchView(targetView, { skipScrollIntoView: true });
+  switchView(targetView, { skipScrollIntoView: true, persist: true });
 
   const workbench = document.getElementById('workbench-section');
   const scrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
@@ -181,16 +194,31 @@ function focusSymbolInWorkbench(rawSymbol) {
   }
 }
 
+function inspectSymbolFills(rawSymbol) {
+  const symbol = String(rawSymbol || '').trim().toUpperCase();
+  if (!symbol) return;
+  const input = document.getElementById('symbol-search');
+  if (input) input.value = symbol;
+  state.searchQuery = symbol;
+  switchView('fills', { skipScrollIntoView: true, persist: true });
+
+  const workbench = document.getElementById('workbench-section');
+  const scrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+  if (workbench && typeof workbench.scrollIntoView === 'function') {
+    workbench.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
+  }
+}
+
 function focusTierInWorkbench(tier) {
   if (!tier) return;
   const input = document.getElementById('symbol-search');
   if (input) input.value = '';
   state.searchQuery = '';
   state.highlightedSymbol = null;
+  state.currentTierFilter = tier;
   state.currentPnlFilter = 'ALL';
-  filterPnl('ALL');
-  filterTier(tier);
-  switchView('positions', { skipScrollIntoView: true });
+  syncFilterButtons();
+  switchView('positions', { skipScrollIntoView: true, persist: true });
 
   const workbench = document.getElementById('workbench-section');
   const scrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
@@ -202,6 +230,7 @@ function focusTierInWorkbench(tier) {
 function selectPeriod(p) {
   state.currentPeriod = p;
   syncPeriodButtons(p);
+  persistViewState();
   fetchEquity(p);
 }
 
@@ -210,10 +239,14 @@ let searchRafId = null;
 function applySearchFilter() {
   const input = document.getElementById('symbol-search');
   state.searchQuery = input ? input.value.trim().toUpperCase() : '';
+  persistViewState();
   if (state.currentView === 'positions') {
     renderPositions();
   } else if (state.currentView === 'fills') {
     renderFills(state.rawBuyFills, state.rawSellFills);
+  } else if (state.currentView === 'ranking') {
+    syncToolbarFilterStatus();
+    renderRanking(state.rankingSymbols, state.pendingCloseFills);
   }
 }
 
@@ -237,11 +270,17 @@ function resetFilters() {
   if (input) input.value = '';
   state.searchQuery = '';
   state.highlightedSymbol = null;
+  state.currentTierFilter = 'ALL';
   state.currentPnlFilter = 'ALL';
-  filterTier('ALL');
-  filterPnl('ALL');
-  if (state.currentView === 'fills') {
+  syncFilterButtons();
+  persistViewState();
+  if (state.currentView === 'positions') {
+    renderPositions();
+  } else if (state.currentView === 'fills') {
     renderFills(state.rawBuyFills, state.rawSellFills);
+  } else if (state.currentView === 'ranking') {
+    syncToolbarFilterStatus();
+    renderRanking(state.rankingSymbols, state.pendingCloseFills);
   }
 }
 
@@ -345,8 +384,8 @@ function bindControls() {
     });
   }
 
-  // Cross-panel symbol navigation (Losers, Execution Issues, Ranking -> Workbench)
-  ['losers-list', 'execution-issues', 'ranking-container'].forEach(panelId => {
+  // Cross-panel symbol navigation (Losers, Execution Issues, Ranking, Fills -> Workbench)
+  ['losers-list', 'execution-issues', 'ranking-container', 'buy-fills-list', 'sell-fills-list'].forEach(panelId => {
     const el = document.getElementById(panelId);
     if (!el) return;
     el.addEventListener('click', (e) => {
@@ -356,6 +395,22 @@ function bindControls() {
       }
     });
   });
+
+  // Positions table row detail expand/collapse & quick jump to symbol fills
+  const positionsBody = document.getElementById('position-table-body');
+  if (positionsBody) {
+    positionsBody.addEventListener('click', (e) => {
+      const expandBtn = e.target.closest('[data-expand-symbol]');
+      if (expandBtn?.dataset?.expandSymbol) {
+        togglePositionDetail(expandBtn.dataset.expandSymbol);
+        return;
+      }
+      const inspectBtn = e.target.closest('[data-inspect-fills-symbol]');
+      if (inspectBtn?.dataset?.inspectFillsSymbol) {
+        inspectSymbolFills(inspectBtn.dataset.inspectFillsSymbol);
+      }
+    });
+  }
 
   // Tier Distribution click-to-filter navigation
   const tierDistList = document.getElementById('tier-distribution-list');
@@ -382,18 +437,20 @@ function bindControls() {
       return;
     }
     e.preventDefault();
-    if (state.currentView === 'ranking') {
-      switchView('positions', { skipScrollIntoView: true });
-    }
     symbolSearchInput.focus();
     symbolSearchInput.select();
   });
 
+  // Hydrate controls from persisted URL / localStorage preferences before initial fetch
+  symbolSearchInput.value = state.searchQuery;
+  syncPeriodButtons(state.currentPeriod);
   syncFillsLimitButtons(state.fillsLimit);
-  switchView(state.currentView, { skipScrollIntoView: true });
+  syncFilterButtons();
+  syncSortHeaders();
+  switchView(state.currentView, { skipScrollIntoView: true, persist: false });
 
   // Filter reset delegation on empty search/filter results
-  ['view-positions', 'view-fills'].forEach(panelId => {
+  ['view-positions', 'view-fills', 'view-ranking'].forEach(panelId => {
     document.getElementById(panelId).addEventListener('click', (e) => {
       if (e.target.closest('[data-reset-filters]')) {
         resetFilters();
@@ -602,6 +659,7 @@ window.addEventListener('pageshow', (event) => {
   }
 });
 
+hydratePersistedState();
 bindControls();
 initAccessibleTabs();
 initChartObservers();

@@ -8,14 +8,14 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='4' fill='%230e2a33'/%3E%3Cpath d='M4 16.5L9 11.5l3.5 3L20 7' stroke='%2334d399' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M15.5 7H20v4.5' stroke='%2334d399' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/barlow-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/barlow-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="tailwind.css?v=20261128-3">
-  <link rel="modulepreload" href="js/app.js?v=20261128-3">
-  <link rel="modulepreload" href="js/api.js?v=20261128-3">
-  <link rel="modulepreload" href="js/chart.js?v=20261128-3">
-  <link rel="modulepreload" href="js/renderers.js?v=20261128-3">
-  <link rel="modulepreload" href="js/state.js?v=20261128-3">
-  <link rel="modulepreload" href="js/panels.js?v=20261128-3">
-  <link rel="modulepreload" href="js/workbench.js?v=20261128-3">
+  <link rel="stylesheet" href="tailwind.css?v=20261202-1">
+  <link rel="modulepreload" href="js/app.js?v=20261202-1">
+  <link rel="modulepreload" href="js/api.js?v=20261202-1">
+  <link rel="modulepreload" href="js/chart.js?v=20261202-1">
+  <link rel="modulepreload" href="js/renderers.js?v=20261202-1">
+  <link rel="modulepreload" href="js/state.js?v=20261202-1">
+  <link rel="modulepreload" href="js/panels.js?v=20261202-1">
+  <link rel="modulepreload" href="js/workbench.js?v=20261202-1">
 </head>
 <body class="min-h-screen flex flex-col">
   <a href="#main-content" class="skip-link">跳至主要内容</a>
@@ -199,7 +199,7 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#526a73] pt-2 border-t border-[#eaf0ee] mt-1 pl-[68px] pr-[18px]">
+        <div id="chart-axis-footer" class="chart-axis-footer flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#526a73] pt-2 border-t border-[#eaf0ee] mt-1">
           <time id="chart-start-time">—</time>
           <span class="hidden sm:inline font-sans text-[#526a73]">方向键 / Home / End 逐点查看</span>
           <time id="chart-latest-time">—</time>
@@ -448,7 +448,7 @@
               <thead>
                 <tr>
                   <th scope="col" id="th-symbol" data-type="string">
-                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="symbol">
+                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="symbol" aria-description="可排序">
                       <span>交易标的</span>
                       <svg class="sort-icon" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
                         <path class="chev-up" d="M5 1L9 5H1L5 1Z"/>
@@ -457,7 +457,7 @@
                     </button>
                   </th>
                   <th scope="col" id="th-tier" data-type="number" aria-sort="descending">
-                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="tier">
+                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="tier" aria-description="可排序">
                       <span>持仓层级</span>
                       <svg class="sort-icon" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
                         <path class="chev-up" d="M5 1L9 5H1L5 1Z"/>
@@ -467,7 +467,7 @@
                   </th>
                   <th scope="col" class="text-right">持仓均价</th>
                   <th scope="col" id="th-scan_price" data-type="number" class="text-right">
-                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="scan_price">
+                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="scan_price" aria-description="可排序">
                       <span>最近巡检价</span>
                       <svg class="sort-icon" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
                         <path class="chev-up" d="M5 1L9 5H1L5 1Z"/>
@@ -475,11 +475,27 @@
                       </svg>
                     </button>
                   </th>
-                  <th scope="col" class="text-right">止盈触发价</th>
-                  <th scope="col" class="text-right">补仓线 / 注销价 (T3 出清)</th>
+                  <th scope="col" id="th-tp_distance_pct" data-type="number" class="text-right">
+                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="tp_distance_pct" aria-description="按距止盈比例排序" title="按距止盈触发比例排序（越近置顶）">
+                      <span>止盈触发价</span>
+                      <svg class="sort-icon" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
+                        <path class="chev-up" d="M5 1L9 5H1L5 1Z"/>
+                        <path class="chev-down" d="M5 11L1 7H9L5 11Z"/>
+                      </svg>
+                    </button>
+                  </th>
+                  <th scope="col" id="th-risk_distance_pct" data-type="number" class="text-right">
+                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="risk_distance_pct" aria-description="按距补仓或 T3 出清风险距离排序" title="按距补仓线或 T3 注销价的下跌缓冲排序（越近置顶）">
+                      <span>补仓 / 注销价</span>
+                      <svg class="sort-icon" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
+                        <path class="chev-up" d="M5 1L9 5H1L5 1Z"/>
+                        <path class="chev-down" d="M5 11L1 7H9L5 11Z"/>
+                      </svg>
+                    </button>
+                  </th>
                   <th scope="col" class="text-right">持仓数量</th>
                   <th scope="col" id="th-entry_notional" data-type="number" class="text-right">
-                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="entry_notional" aria-describedby="entry-notional-desc">
+                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="entry_notional" aria-describedby="entry-notional-desc" aria-description="可排序">
                       <span>持仓成本</span>
                       <span id="entry-notional-desc" class="sr-only">持仓数量乘以持仓均价</span>
                       <svg class="sort-icon" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
@@ -489,8 +505,17 @@
                     </button>
                   </th>
                   <th scope="col" id="th-estimated_unrealized_pnl" data-type="number" class="text-right">
-                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="estimated_unrealized_pnl">
-                      <span>估算浮动盈亏</span>
+                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="estimated_unrealized_pnl" aria-description="按估算浮动盈亏金额排序">
+                      <span>估算浮盈/亏</span>
+                      <svg class="sort-icon" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
+                        <path class="chev-up" d="M5 1L9 5H1L5 1Z"/>
+                        <path class="chev-down" d="M5 11L1 7H9L5 11Z"/>
+                      </svg>
+                    </button>
+                  </th>
+                  <th scope="col" id="th-pnl_pct" data-type="number" class="text-right">
+                    <button type="button" class="sort-header-btn" commandfor="positions-table" command="--sort" data-sort="pnl_pct" aria-description="按盈亏百分比排序">
+                      <span>盈亏幅度</span>
                       <svg class="sort-icon" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
                         <path class="chev-up" d="M5 1L9 5H1L5 1Z"/>
                         <path class="chev-down" d="M5 11L1 7H9L5 11Z"/>
@@ -501,7 +526,7 @@
               </thead>
               <tbody id="position-table-body" class="tabular-nums">
                 <tr>
-                  <td colspan="9" class="py-12 text-center text-[#526a73] font-sans">正在同步本地持仓数据...</td>
+                  <td colspan="10" class="py-12 text-center text-[#526a73] font-sans">正在同步本地持仓数据...</td>
                 </tr>
               </tbody>
             </table>
@@ -538,7 +563,7 @@
       <!-- Tab Panel 3: Symbol Realized Ranking -->
       <div id="view-ranking" role="tabpanel" aria-labelledby="tab-ranking" hidden="until-found">
         <div class="p-4 sm:p-5">
-          <p class="text-xs text-[#526a73] mb-3">收益排行 Top 10 · 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）</p>
+          <p id="ranking-subtitle" class="text-xs text-[#526a73] mb-3">收益排行 Top 10 · 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）</p>
           <div id="ranking-container" class="grid grid-cols-1 lg:grid-cols-2 gap-x-8 w-full">
             <div class="col-span-full text-[#526a73] text-xs py-8 text-center">正在计算收益排行...</div>
           </div>
@@ -550,12 +575,12 @@
         <div id="position-summary-text" class="tabular-nums">等待同步...</div>
         <div class="flex items-center gap-3">
           <span id="table-scroll-hint" class="hidden text-[#135d73] font-medium">左右滑动查看盈亏与成本列 →</span>
-          <span class="hidden sm:inline">动态候选池 (COIN / INDEX / RWA) · 托管合约账本</span>
+          <span class="hidden sm:inline">点击标的可展开价格阶梯与关联成交</span>
         </div>
       </div>
     </section>
   </main>
 
-  <script type="module" src="js/app.js?v=20261128-3"></script>
+  <script type="module" src="js/app.js?v=20261202-1"></script>
 </body>
 </html>

@@ -3,12 +3,44 @@
 export const PERIOD_LABELS = { '24h': '24 小时', '7d': '7 天', '30d': '30 天' };
 export const DRAWDOWN_PERIOD_LABELS = { '24h': '最近 24 小时', '7d': '最近 7 天', '30d': '最近 30 天' };
 
+export const VALID_PERIODS = new Set(['24h', '7d', '30d']);
+export const VALID_VIEWS = new Set(['positions', 'fills', 'ranking']);
+export const VALID_TIER_FILTERS = new Set(['ALL', 'T1', 'T2', 'T3', 'REDUCING', 'CLOSING']);
+export const VALID_PNL_FILTERS = new Set(['ALL', 'PROFIT', 'LOSS']);
+export const VALID_FILLS_LIMITS = new Set([12, 50, 200]);
+export const VALID_SORT_KEYS = new Set([
+  'symbol',
+  'tier',
+  'scan_price',
+  'tp_distance_pct',
+  'risk_distance_pct',
+  'entry_notional',
+  'estimated_unrealized_pnl',
+  'pnl_pct',
+]);
+export const VALID_SORT_DIRECTIONS = new Set(['asc', 'desc']);
+
+export const DEFAULT_PREFS = {
+  period: '7d',
+  view: 'positions',
+  tier: 'ALL',
+  pnl: 'ALL',
+  sort: 'tier',
+  dir: 'desc',
+  limit: 12,
+  q: '',
+};
+
+const PREFS_STORAGE_KEY = 'pnl_dashboard_prefs_v1';
+
 export const state = {
   allPositions: [],
-  currentTierFilter: 'ALL',
-  currentPnlFilter: 'ALL',
-  currentPeriod: '7d',
-  displayedPeriod: '7d',
+  rankingSymbols: [],
+  pendingCloseFills: 0,
+  currentTierFilter: DEFAULT_PREFS.tier,
+  currentPnlFilter: DEFAULT_PREFS.pnl,
+  currentPeriod: DEFAULT_PREFS.period,
+  displayedPeriod: DEFAULT_PREFS.period,
   lastSyncedAtMs: null,
   lastSnapshotCapturedAtMs: null,
   lastSnapshotIsCurrentSlot: true,
@@ -16,15 +48,102 @@ export const state = {
   ledgerAvailable: false,
   tradingUptimeBaseSeconds: null,
   tradingUptimeUpdatedAt: 0,
-  currentView: 'positions',
+  currentView: DEFAULT_PREFS.view,
   rawBuyFills: [],
   rawSellFills: [],
-  fillsLimit: 12,
-  currentSortKey: 'tier',
-  currentSortDirection: 'desc',
-  searchQuery: '',
+  fillsLimit: DEFAULT_PREFS.limit,
+  currentSortKey: DEFAULT_PREFS.sort,
+  currentSortDirection: DEFAULT_PREFS.dir,
+  searchQuery: DEFAULT_PREFS.q,
   highlightedSymbol: null,
+  expandedSymbols: new Set(),
 };
+
+function sanitizePrefs(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const next = {};
+  if (VALID_PERIODS.has(raw.period)) next.period = raw.period;
+  if (VALID_VIEWS.has(raw.view)) next.view = raw.view;
+  if (VALID_TIER_FILTERS.has(raw.tier)) next.tier = raw.tier;
+  if (VALID_PNL_FILTERS.has(raw.pnl)) next.pnl = raw.pnl;
+  if (VALID_SORT_KEYS.has(raw.sort)) next.sort = raw.sort;
+  if (VALID_SORT_DIRECTIONS.has(raw.dir)) next.dir = raw.dir;
+  const parsedLimit = Number(raw.limit);
+  if (VALID_FILLS_LIMITS.has(parsedLimit)) next.limit = parsedLimit;
+  if (typeof raw.q === 'string') {
+    next.q = raw.q.trim().toUpperCase().slice(0, 32);
+  }
+  return next;
+}
+
+export function hydratePersistedState() {
+  let stored = {};
+  try {
+    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+    if (raw) stored = sanitizePrefs(JSON.parse(raw));
+  } catch {
+    stored = {};
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = sanitizePrefs({
+    period: params.get('period'),
+    view: params.get('view'),
+    tier: params.get('tier'),
+    pnl: params.get('pnl'),
+    sort: params.get('sort'),
+    dir: params.get('dir'),
+    limit: params.get('limit'),
+    q: params.has('q') ? params.get('q') : undefined,
+  });
+
+  const merged = { ...DEFAULT_PREFS, ...stored, ...fromUrl };
+  state.currentPeriod = merged.period;
+  state.displayedPeriod = merged.period;
+  state.currentView = merged.view;
+  state.currentTierFilter = merged.tier;
+  state.currentPnlFilter = merged.pnl;
+  state.currentSortKey = merged.sort;
+  state.currentSortDirection = merged.dir;
+  state.fillsLimit = merged.limit;
+  state.searchQuery = merged.q;
+}
+
+export function persistViewState() {
+  const snapshot = {
+    period: state.currentPeriod,
+    view: state.currentView,
+    tier: state.currentTierFilter,
+    pnl: state.currentPnlFilter,
+    sort: state.currentSortKey,
+    dir: state.currentSortDirection,
+    limit: state.fillsLimit,
+    q: state.searchQuery,
+  };
+
+  try {
+    window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage unavailability in restricted browser contexts.
+  }
+
+  if (typeof window.history?.replaceState !== 'function') return;
+  const params = new URLSearchParams(window.location.search);
+  for (const [key, defaultVal] of Object.entries(DEFAULT_PREFS)) {
+    const val = snapshot[key];
+    if (val === defaultVal || val === '' || val === null || val === undefined) {
+      params.delete(key);
+    } else {
+      params.set(key, String(val));
+    }
+  }
+  const qs = params.toString();
+  const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextUrl !== currentUrl) {
+    window.history.replaceState(null, '', nextUrl);
+  }
+}
 
 const BEIJING_TIMEZONE = 'Asia/Shanghai';
 
@@ -154,7 +273,7 @@ export function formatSignedPercent(value, decimals = 2) {
   })}%`;
 }
 
-export function formatPrice(value) {
+function formatPrice(value) {
   if (value === null || value === undefined || value === '') return '—';
   const amount = Number(value);
   if (!Number.isFinite(amount)) return '—';
@@ -255,17 +374,16 @@ export function showMessage(container, className, message, { withResetBtn = fals
 }
 
 export function isClosingPosition(position) {
-  return position?.lifecycle === 'CLOSING'
-    || (typeof position?.tier_label === 'string' && position.tier_label.includes('待全平'));
+  return position.lifecycle === 'CLOSING';
 }
 
 export function isReducingPosition(position) {
   return !isClosingPosition(position)
-    && (position?.tier === 2 || position?.tier === 3)
-    && Number(position?.completed_batches) > 0;
+    && (position.tier === 2 || position.tier === 3)
+    && position.completed_batches > 0;
 }
 
-export function tierBadgeClass(position) {
+function tierBadgeClass(position) {
   if (isClosingPosition(position)) return 'badge-closing';
   if (position.tier === 2) return position.completed_batches > 0 ? 'badge-t21' : 'badge-t2';
   if (position.tier === 3) return position.completed_batches > 0 ? 'badge-t31' : 'badge-t3';

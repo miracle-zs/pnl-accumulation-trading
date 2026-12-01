@@ -165,6 +165,9 @@ class DashboardWebTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("BTCUSDT", syms)
             self.assertIn("ETHUSDT", syms)
             self.assertIn("SOLUSDT", syms)
+            btc_pos = next(p for p in positions if p["symbol"] == "BTCUSDT")
+            self.assertEqual(btc_pos["tier_anchor_price"], 60000.0)
+            self.assertEqual(btc_pos["updated_at_ms"], 1700000000000)
 
             # 5. Test fills API
             resp = await client.get("/api/fills")
