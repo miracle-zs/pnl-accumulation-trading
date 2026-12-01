@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+import hashlib
+import re
 import subprocess
 import threading
 import time
 from typing import Literal
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -20,6 +22,61 @@ from .service import DashboardQueryService
 _UPTIME_CACHE_TTL_SECONDS = 60.0
 _uptime_cache_lock = threading.Lock()
 _uptime_cache: tuple[float, int | None] | None = None
+
+_HTML_ASSET_RE = re.compile(r'((?:href|src)=")(tailwind\.css|js/[A-Za-z0-9_-]+\.js)(")')
+_JS_IMPORT_RE = re.compile(r"""(['"])(\./[A-Za-z0-9_-]+\.js)\1""")
+_asset_cache_lock = threading.Lock()
+_asset_version_cache: tuple[tuple[tuple[str, int, int], ...], str] | None = None
+_rewritten_js_cache: dict[tuple[str, int, int, str], bytes] = {}
+
+
+def _compute_asset_version(static_dir: Path) -> str:
+    """Compute a short content hash across CSS and JS assets, cached by file mtime/size."""
+    global _asset_version_cache
+    asset_paths = [static_dir / "tailwind.css", *sorted((static_dir / "js").glob("*.js"))]
+    signature = tuple(
+        (str(path), stat.st_mtime_ns, stat.st_size)
+        for path in asset_paths
+        if path.is_file()
+        for stat in (path.stat(),)
+    )
+    with _asset_cache_lock:
+        if _asset_version_cache is not None and _asset_version_cache[0] == signature:
+            return _asset_version_cache[1]
+
+    digest = hashlib.sha256()
+    for path_str, _, _ in signature:
+        digest.update(Path(path_str).name.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(Path(path_str).read_bytes())
+        digest.update(b"\0")
+    version = digest.hexdigest()[:10]
+    with _asset_cache_lock:
+        _asset_version_cache = (signature, version)
+        _rewritten_js_cache.clear()
+    return version
+
+
+def _render_versioned_html(html_path: Path, version: str) -> tuple[bytes, str]:
+    raw_html = html_path.read_text(encoding="utf-8")
+    rewritten = _HTML_ASSET_RE.sub(rf"\1\2?v={version}\3", raw_html)
+    body = rewritten.encode("utf-8")
+    etag = f'"{hashlib.sha256(body).hexdigest()[:16]}"'
+    return body, etag
+
+
+def _render_versioned_js(js_path: Path, version: str) -> bytes:
+    stat = js_path.stat()
+    cache_key = (str(js_path), stat.st_mtime_ns, stat.st_size, version)
+    with _asset_cache_lock:
+        cached = _rewritten_js_cache.get(cache_key)
+        if cached is not None:
+            return cached
+    raw_js = js_path.read_text(encoding="utf-8")
+    body = _JS_IMPORT_RE.sub(rf"\1\2?v={version}\1", raw_js).encode("utf-8")
+    with _asset_cache_lock:
+        _rewritten_js_cache[cache_key] = body
+    return body
 
 _CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
@@ -175,16 +232,14 @@ def create_app(data_dir: Path | str) -> FastAPI:
     ) -> list[dict[str, object]]:
         return service.get_recent_fills(limit=limit, side=side)
 
+    static_dir = Path(__file__).parent / "static"
+    js_dir = (static_dir / "js").resolve()
+
     @app.get("/")
     def get_dashboard(request: Request) -> Response:
-        html_path = Path(__file__).parent / "static" / "index.html"
-        response = FileResponse(
-            html_path,
-            media_type="text/html",
-            headers={"Cache-Control": "no-cache"},
-            stat_result=html_path.stat(),
-        )
-        etag = response.headers["etag"]
+        html_path = static_dir / "index.html"
+        version = _compute_asset_version(static_dir)
+        body, etag = _render_versioned_html(html_path, version)
         if_none_match = request.headers.get("if-none-match")
         if if_none_match and (
             if_none_match.strip() == "*"
@@ -194,21 +249,35 @@ def create_app(data_dir: Path | str) -> FastAPI:
                 status_code=304,
                 headers={
                     "ETag": etag,
-                    "Last-Modified": response.headers["last-modified"],
                     "Cache-Control": "no-cache",
                 },
             )
-        return response
+        return Response(
+            content=body,
+            media_type="text/html; charset=utf-8",
+            headers={
+                "ETag": etag,
+                "Cache-Control": "no-cache",
+            },
+        )
 
     @app.get("/tailwind.css")
     def get_dashboard_stylesheet() -> FileResponse:
-        css_path = Path(__file__).parent / "static" / "tailwind.css"
+        css_path = static_dir / "tailwind.css"
         return FileResponse(css_path, media_type="text/css")
 
-    js_dir = Path(__file__).parent / "static" / "js"
-    app.mount("/js", StaticFiles(directory=js_dir), name="js")
+    @app.get("/js/{filename:path}")
+    def get_dashboard_script(filename: str) -> Response:
+        candidate = (js_dir / filename).resolve()
+        if candidate.parent != js_dir or candidate.suffix != ".js" or not candidate.is_file():
+            raise HTTPException(status_code=404, detail="Not Found")
+        version = _compute_asset_version(static_dir)
+        return Response(
+            content=_render_versioned_js(candidate, version),
+            media_type="text/javascript; charset=utf-8",
+        )
 
-    fonts_dir = Path(__file__).parent / "static" / "fonts"
+    fonts_dir = static_dir / "fonts"
     app.mount("/fonts", StaticFiles(directory=fonts_dir), name="fonts")
 
     return app

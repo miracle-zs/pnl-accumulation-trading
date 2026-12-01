@@ -37,16 +37,21 @@
   --shell-surface: #163b47;
   --shell-surface-hover: #1d4a58;
   --shell-border: #255362;
+  --shell-border-strong: #2a5c6d;
   --shell-text: #f2f7f6;
+  --shell-text-soft: #d6e4e7;
   --shell-muted: #9eb9c0;
   --shell-beacon: #34d399;
 
   /* Chart-Ivory Working Canvas & Planes */
   --bg: #f3f6f5;
   --surface: #ffffff;
+  --surface-muted: #f7faf9;
   --surface-subtle: #eaf0ee;
   --surface-hover: #f2f7f5;
   --border: #d4dfdc;
+  --border-subtle: #e7eeec;
+  --border-muted: #dce6e3;
   --border-strong: #768d88;
 
   /* Ink Hierarchy (all >= 4.5:1 on white & canvas) */
@@ -58,6 +63,7 @@
   --accent: #135d73;
   --accent-hover: #0e4a5c;
   --accent-soft: #e6f2f5;
+  --accent-border: #c5dfe6;
 
   /* Semantic Financial States (>= 4.5:1 text contrast on light surfaces) */
   --gain: #0a7052;
@@ -66,6 +72,8 @@
   --loss: #bd2b2b;
   --loss-bg: #fcecec;
   --loss-border: #f0b5b5;
+  --loss-tint: #fef6f6;
+  --loss-tint-soft: #fff9f9;
   --warn: #985506;
   --warn-bg: #fdf4e3;
   --warn-border: #ebcc94;

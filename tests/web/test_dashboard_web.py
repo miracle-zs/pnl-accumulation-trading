@@ -531,6 +531,14 @@ class DashboardWebTests(unittest.IsolatedAsyncioTestCase):
     async def test_root_supports_etag_conditional_304_and_consistent_asset_versions(self) -> None:
         self._init_sample_db()
         app = create_app(data_dir=self._data_dir)
+        static_dir = Path(web_app.__file__).parent / "static"
+
+        # Source files on disk must not carry manual ?v= tags (versioning is injected at serve time).
+        source_versions: set[str] = set()
+        for file_path in [static_dir / "index.html", *(static_dir / "js").glob("*.js")]:
+            source_versions.update(re.findall(r"\?v=([A-Za-z0-9_-]+)", file_path.read_text(encoding="utf-8")))
+        self.assertEqual(source_versions, set())
+
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
             first = await client.get("/")
             self.assertEqual(first.status_code, 200)
@@ -539,11 +547,15 @@ class DashboardWebTests(unittest.IsolatedAsyncioTestCase):
             second = await client.get("/", headers={"If-None-Match": first.headers["etag"]})
             self.assertEqual(second.status_code, 304)
 
-        static_dir = Path(web_app.__file__).parent / "static"
-        versions: set[str] = set()
-        for file_path in [static_dir / "index.html", *(static_dir / "js").glob("*.js")]:
-            versions.update(re.findall(r"\?v=([A-Za-z0-9_-]+)", file_path.read_text(encoding="utf-8")))
-        self.assertEqual(len(versions), 1)
+            served_versions: set[str] = set(re.findall(r"\?v=([A-Za-z0-9_-]+)", first.text))
+            for js_file in sorted((static_dir / "js").glob("*.js")):
+                js_resp = await client.get(f"/js/{js_file.name}")
+                self.assertEqual(js_resp.status_code, 200)
+                served_versions.update(re.findall(r"\?v=([A-Za-z0-9_-]+)", js_resp.text))
+            self.assertEqual(len(served_versions), 1)
+
+            traversal = await client.get("/js/%2e%2e/index.html")
+            self.assertEqual(traversal.status_code, 404)
 
 
 if __name__ == "__main__":

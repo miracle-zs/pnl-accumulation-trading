@@ -7,7 +7,7 @@ import {
   formatBeijingHm,
   formatBeijingShortDateTime,
   formatBeijingDateHm,
-} from './renderers.js?v=20261202-2';
+} from './renderers.js';
 
 let activeHoverIndex = null;
 let lastTooltipIndex = null;
@@ -869,7 +869,7 @@ export function setChartVisualState(mode, message = '') {
   if (mode === 'loading' || mode === 'error') {
     overlay.textContent = message;
     overlay.className = `absolute inset-0 flex items-center justify-center text-xs px-4 text-center pointer-events-none ${
-      mode === 'error' ? 'text-[#bd2b2b] font-medium' : 'text-[#526a73]'
+      mode === 'error' ? 'text-loss font-medium' : 'text-ink-muted'
     }`;
     overlay.classList.remove('hidden');
   } else {

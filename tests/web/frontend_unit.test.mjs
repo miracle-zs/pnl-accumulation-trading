@@ -401,8 +401,8 @@ test('renderDrawdown uses muted slate for missing/zero values and warning colors
     current_drawdown_pct: null,
   });
   assert.equal(document.getElementById('max-drawdown').textContent, '—');
-  assert.ok(document.getElementById('max-drawdown').className.includes('text-[#526a73]'));
-  assert.ok(!document.getElementById('max-drawdown').className.includes('text-[#bd2b2b]'));
+  assert.ok(document.getElementById('max-drawdown').className.includes('text-ink-muted'));
+  assert.ok(!document.getElementById('max-drawdown').className.includes('text-loss'));
 
   renderers.renderDrawdown({
     period: '30d',
@@ -415,8 +415,8 @@ test('renderDrawdown uses muted slate for missing/zero values and warning colors
     current_drawdown_pct: 10,
   });
   assert.equal(document.getElementById('drawdown-period').textContent, '最近 30 天');
-  assert.ok(document.getElementById('max-drawdown').className.includes('text-[#bd2b2b]'));
-  assert.ok(document.getElementById('current-drawdown-pct').className.includes('text-[#985506]'));
+  assert.ok(document.getElementById('max-drawdown').className.includes('text-loss'));
+  assert.ok(document.getElementById('current-drawdown-pct').className.includes('text-warn'));
 });
 
 test('renderEquitySummary prefixes period on badge and handles missing leverage safely', () => {
@@ -485,13 +485,15 @@ test('renderPositions distinguishes CLOSING badges, formats missing prices clean
   assert.equal(firstRow.dataset.symbol, 'ADAUSDT');
   assert.ok(firstRow.children[1].children[0].classList.contains('badge-closing'));
   assert.equal(firstRow.children[4].textContent, '—');
-  assert.ok(!firstRow.children[4].className.includes('text-[#0a7052]'));
+  assert.ok(!firstRow.children[4].className.includes('text-gain'));
   assert.equal(tbody.rows[1].children[3].textContent, '—');
 
-  // Re-rendering with updated price updates row in place without replacing <tr> node
+  // Re-rendering with updated price updates row & preserves expand button identity (no focus loss)
+  const firstExpandBtn = firstRow.querySelector('[data-expand-symbol]');
   renderers.state.allPositions[0].estimated_unrealized_pnl = -3.5;
   renderers.renderPositions();
   assert.equal(tbody.rows[0], firstRow);
+  assert.equal(firstRow.querySelector('[data-expand-symbol]'), firstExpandBtn);
   assert.ok(firstRow.children[8].textContent.includes('-$3.50'));
 
   // Sorting reorders existing rows cleanly and keeps renderCache coherent
@@ -793,7 +795,7 @@ test('high-risk visual states elevate margin alerts, critical issues, near/trigg
     change: -100,
     change_pct: -10,
   });
-  assert.ok(document.getElementById('kpi-notional-cell').classList.contains('bg-[#fef7f7]'));
+  assert.ok(document.getElementById('kpi-notional-cell').classList.contains('bg-loss-tint'));
   assert.ok(document.getElementById('kpi-margin-cushion').classList.contains('risk-chip-triggered'));
 
   // Healthy margin >= 45% stays calm
@@ -812,7 +814,7 @@ test('high-risk visual states elevate margin alerts, critical issues, near/trigg
     change: 20,
     change_pct: 2,
   });
-  assert.ok(!document.getElementById('kpi-notional-cell').classList.contains('bg-[#fef7f7]'));
+  assert.ok(!document.getElementById('kpi-notional-cell').classList.contains('bg-loss-tint'));
   assert.ok(!document.getElementById('kpi-margin-cushion').classList.contains('risk-chip-triggered'));
 
   // Critical execution issue elevates header tint
@@ -820,7 +822,7 @@ test('high-risk visual states elevate margin alerts, critical issues, near/trigg
     { symbol: 'DOGEUSDT', category: 'ORDER_REJECTED', detail: 'rejected', occurred_at_ms: 2000 },
   ]);
   assert.equal(renderers.countCriticalExecutionIssues([{ category: 'ORDER_REJECTED' }, { category: 'PRICE_MISSING' }]), 1);
-  assert.ok(document.getElementById('execution-issues-header').classList.contains('bg-[#fef5f5]'));
+  assert.ok(document.getElementById('execution-issues-header').classList.contains('bg-loss-tint'));
 
   // Triggered & near risk rows receive tonal row classes
   renderers.state.currentSortKey = 'symbol';
@@ -868,4 +870,26 @@ test('high-risk visual states elevate margin alerts, critical issues, near/trigg
   renderers.renderTierExposure({ t1: 500, t2: 300, t3: 200, total: 1000, priced_positions: 3, total_positions: 3 });
   const expFill = document.getElementById('tier-exposure-list').querySelector('.viz-bar-fill');
   assert.match(expFill.style.transform, /^scaleX\(/);
+
+  // Ranking cache invalidates when maxAbs changes even while filtered symbol's own value is unchanged
+  renderers.state.searchQuery = 'ETH';
+  renderers.renderRanking([{ symbol: 'BTCUSDT', realized_gross: 100 }, { symbol: 'ETHUSDT', realized_gross: 50 }], 0);
+  const rankBarBefore = document.getElementById('ranking-container').querySelector('.viz-bar-fill').style.transform;
+  renderers.renderRanking([{ symbol: 'BTCUSDT', realized_gross: 500 }, { symbol: 'ETHUSDT', realized_gross: 50 }], 0);
+  const rankBarAfter = document.getElementById('ranking-container').querySelector('.viz-bar-fill').style.transform;
+  assert.notEqual(rankBarBefore, rankBarAfter);
+});
+
+test('static HTML and JS sources use semantic tokens with zero arbitrary hex classes and zero innerHTML', () => {
+  const jsDir = path.join(staticDir, 'js');
+  const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).map(f => path.join(jsDir, f));
+  for (const filePath of [path.join(staticDir, 'index.html'), ...jsFiles]) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    const hexUtilityMatches = content.match(/(?:text|bg|border|divide)-\[#[0-9a-fA-F]{3,8}\]/g);
+    assert.equal(hexUtilityMatches, null, `Found arbitrary hex utility in ${path.basename(filePath)}: ${hexUtilityMatches}`);
+  }
+  for (const filePath of jsFiles) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    assert.ok(!content.includes('.innerHTML'), `Found .innerHTML in ${path.basename(filePath)}`);
+  }
 });

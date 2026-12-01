@@ -14,12 +14,13 @@ import {
   formatSignedPercent,
   pnlColorClass,
   createNode,
+  createSvgIcon,
   createTimeNode,
   showTableMessage,
   showMessage,
   buildTierBadgeNode,
   buildSymbolLocateButton,
-} from './state.js?v=20261202-2';
+} from './state.js';
 
 const CRITICAL_ISSUE_CATEGORIES = new Set([
   'REVIEW_RUN_ERROR',
@@ -52,7 +53,7 @@ export function renderTradingUptime() {
   if (state.tradingUptimeBaseSeconds === null) {
     if (lastUptimeState.visible !== false) {
       wrapEl.className = 'hidden flex-col text-xs leading-tight shrink-0';
-      dividerEl.className = 'h-6 w-px bg-[#255362] hidden';
+      dividerEl.className = 'h-6 w-px bg-shell-border hidden';
       lastUptimeState.visible = false;
     }
     if (lastUptimeState.text !== '—') {
@@ -64,7 +65,7 @@ export function renderTradingUptime() {
 
   if (lastUptimeState.visible !== true) {
     wrapEl.className = 'hidden lg:flex flex-col text-xs leading-tight shrink-0';
-    dividerEl.className = 'h-6 w-px bg-[#255362] hidden lg:block';
+    dividerEl.className = 'h-6 w-px bg-shell-border hidden lg:block';
     lastUptimeState.visible = true;
   }
 
@@ -85,19 +86,19 @@ export function updatePositionStatusKpi(positions) {
   const statusEl = document.getElementById('kpi-position-status');
   if (!state.ledgerAvailable || positions.length === 0) {
     statusEl.textContent = '暂无持仓';
-    statusEl.className = 'font-display font-medium tabular-nums text-[#526a73]';
+    statusEl.className = 'font-display font-medium tabular-nums text-ink-muted';
     return;
   }
   const priced = positions.filter(p => Number.isFinite(Number(p.estimated_unrealized_pnl)) && p.estimated_unrealized_pnl !== null);
   if (priced.length === 0) {
     statusEl.textContent = '价格采样中';
-    statusEl.className = 'font-display font-medium tabular-nums text-[#526a73]';
+    statusEl.className = 'font-display font-medium tabular-nums text-ink-muted';
     return;
   }
   const profitCount = priced.filter(p => Number(p.estimated_unrealized_pnl) > 0).length;
   const lossCount = priced.filter(p => Number(p.estimated_unrealized_pnl) < 0).length;
   statusEl.textContent = `${profitCount} 盈 / ${lossCount} 亏`;
-  const toneClass = lossCount > 0 ? 'text-[#985506]' : profitCount > 0 ? 'text-[#0a7052]' : 'text-[#3f5760]';
+  const toneClass = lossCount > 0 ? 'text-warn' : profitCount > 0 ? 'text-gain' : 'text-ink-secondary';
   statusEl.className = `font-display font-semibold tabular-nums ${toneClass}`;
 }
 
@@ -107,7 +108,7 @@ export function renderSnapshotStatusFromState() {
   const pointCount = state.chartHistoryPoints.length;
   if (state.lastSnapshotCapturedAtMs === null) {
     snapshotStatus.textContent = '等待账户净值采样';
-    snapshotStatus.className = 'text-xs mt-0.5 tabular-nums text-[#526a73]';
+    snapshotStatus.className = 'text-xs mt-0.5 tabular-nums text-ink-muted';
     return;
   }
   const isWarn = !state.lastSnapshotIsCurrentSlot;
@@ -121,7 +122,7 @@ export function renderSnapshotStatusFromState() {
   if (pointCount === 1) {
     snapshotStatus.append(document.createTextNode(' · 仅 1 个采样点（需至少 2 点绘线）'));
   }
-  snapshotStatus.className = `text-xs mt-0.5 tabular-nums ${isWarn ? 'text-[#985506] font-medium' : 'text-[#526a73]'}`;
+  snapshotStatus.className = `text-xs mt-0.5 tabular-nums ${isWarn ? 'text-warn font-medium' : 'text-ink-muted'}`;
 }
 
 export function renderEquitySummary(eq) {
@@ -145,7 +146,7 @@ export function renderEquitySummary(eq) {
   const kpiBaseClass = 'font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight min-w-0';
   const setNotionalAlertTint = (isAlert) => {
     if (kpiNotionalCell) {
-      kpiNotionalCell.classList.toggle('bg-[#fef7f7]', isAlert);
+      kpiNotionalCell.classList.toggle('bg-loss-tint', isAlert);
     }
   };
 
@@ -169,24 +170,24 @@ export function renderEquitySummary(eq) {
       if (cushionPct < 25) {
         setNotionalAlertTint(true);
         kpiCushion.className = 'risk-chip risk-chip-triggered font-display font-semibold tabular-nums';
-        const dot = createNode('span', 'w-1.5 h-1.5 rounded-full bg-[#bd2b2b] shrink-0');
+        const dot = createNode('span', 'w-1.5 h-1.5 rounded-full bg-loss shrink-0');
         dot.setAttribute('aria-hidden', 'true');
         kpiCushion.replaceChildren(dot, document.createTextNode(`${cushionPct.toFixed(1)}% · 告警`));
       } else if (cushionPct < 45) {
         setNotionalAlertTint(false);
         kpiCushion.className = 'risk-chip risk-chip-near font-display font-semibold tabular-nums';
-        const dot = createNode('span', 'w-1.5 h-1.5 rounded-full bg-[#985506] shrink-0');
+        const dot = createNode('span', 'w-1.5 h-1.5 rounded-full bg-warn shrink-0');
         dot.setAttribute('aria-hidden', 'true');
         kpiCushion.replaceChildren(dot, document.createTextNode(`${cushionPct.toFixed(1)}% · 偏紧`));
       } else {
         setNotionalAlertTint(false);
         kpiCushion.textContent = `${cushionPct.toFixed(1)}% · 充裕`;
-        kpiCushion.className = 'font-display font-semibold tabular-nums text-[#0a7052]';
+        kpiCushion.className = 'font-display font-semibold tabular-nums text-gain';
       }
     } else {
       setNotionalAlertTint(false);
       kpiCushion.textContent = '—';
-      kpiCushion.className = 'font-display font-medium tabular-nums text-[#526a73]';
+      kpiCushion.className = 'font-display font-medium tabular-nums text-ink-muted';
     }
   } else {
     setNotionalAlertTint(false);
@@ -195,9 +196,9 @@ export function renderEquitySummary(eq) {
     kpiNotional.textContent = '—';
     kpiLeverage.textContent = '实际杠杆 —';
     kpiUnrealized.textContent = '—';
-    kpiUnrealized.className = `${kpiBaseClass} text-[#526a73]`;
+    kpiUnrealized.className = `${kpiBaseClass} text-ink-muted`;
     kpiCushion.textContent = '—';
-    kpiCushion.className = 'font-display font-medium tabular-nums text-[#526a73]';
+    kpiCushion.className = 'font-display font-medium tabular-nums text-ink-muted';
   }
 
   const badge = document.getElementById('equity-change-badge');
@@ -209,14 +210,14 @@ export function renderEquitySummary(eq) {
       : ` (${formatSignedPercent(eq.change_pct)})`;
     badge.textContent = `${periodPrefix}${formatSignedUsd(changeVal)}${percentage}`;
     const badgeTone = changeVal > 0
-      ? 'bg-[#e6f5ef] text-[#0a7052]'
+      ? 'bg-gain-bg text-gain'
       : changeVal < 0
-        ? 'bg-[#fcecec] text-[#bd2b2b]'
-        : 'bg-[#eaf0ee] text-[#3f5760]';
+        ? 'bg-loss-bg text-loss'
+        : 'bg-surface-subtle text-ink-secondary';
     badge.className = `font-display tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded ${badgeTone}`;
   } else {
     badge.textContent = periodPrefix ? `${periodPrefix.trim()} —` : '—';
-    badge.className = 'font-display tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded bg-[#eaf0ee] text-[#3f5760]';
+    badge.className = 'font-display tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded bg-surface-subtle text-ink-secondary';
   }
 }
 
@@ -239,14 +240,14 @@ export function renderAccountKpis(ov, an) {
   }
   if (!state.ledgerAvailable) {
     realizedNoteEl.textContent = '等待账本 · 未计资金费';
-    realizedNoteEl.className = 'text-xs text-[#526a73] leading-snug';
+    realizedNoteEl.className = 'text-xs text-ink-muted leading-snug';
   } else if (realizedCaveats.length > 0) {
     const detailText = `${realizedCaveats.join('，')}，净盈亏暂缓统计（未计资金费）`;
     realizedNoteEl.textContent = detailText;
-    realizedNoteEl.className = 'text-xs text-[#985506] font-medium leading-snug';
+    realizedNoteEl.className = 'text-xs text-warn font-medium leading-snug';
   } else {
     realizedNoteEl.textContent = '已扣手续费 · 未计资金费';
-    realizedNoteEl.className = 'text-xs text-[#526a73] leading-snug';
+    realizedNoteEl.className = 'text-xs text-ink-muted leading-snug';
   }
 
   document.getElementById('kpi-fill-count').textContent = state.ledgerAvailable ? `${ov.fill_count} 笔成交订单` : '—';
@@ -299,12 +300,12 @@ export function renderTierBars(td) {
     subT2El.replaceChildren(
       document.createTextNode(`未减仓 ${td.t2}`),
       document.createTextNode(' · '),
-      buildSubStageSegment('bg-[#0a7052]', `T2.1 半仓: ${td.t21}`),
+      buildSubStageSegment('bg-gain', `T2.1 半仓: ${td.t21}`),
     );
     subT3El.replaceChildren(
       document.createTextNode(`未减仓 ${td.t3}`),
       document.createTextNode(' · '),
-      buildSubStageSegment('bg-[#7250ad]', `T3.1: ${td.t31} · T3.2: ${td.t32}`),
+      buildSubStageSegment('bg-tier-t31-bar', `T3.1: ${td.t31} · T3.2: ${td.t32}`),
     );
     document.getElementById('tier-cnt-reducing').textContent = `${reducingTotal} 币`;
     document.getElementById('tier-total-badge').textContent = `${td.total} 个标的`;
@@ -343,31 +344,31 @@ export function renderDrawdown(equity) {
   if (hasSamples && equity.max_drawdown !== null && Number.isFinite(maxDd)) {
     maxDdEl.textContent = formatUsd(maxDd);
     maxDdEl.className = `font-display text-xl font-bold tabular-nums mt-1 ${
-      maxDd > 0 ? 'text-[#bd2b2b]' : 'text-[#3f5760]'
+      maxDd > 0 ? 'text-loss' : 'text-ink-secondary'
     }`;
   } else {
     maxDdEl.textContent = '—';
-    maxDdEl.className = 'font-display text-xl font-bold tabular-nums text-[#526a73] mt-1';
+    maxDdEl.className = 'font-display text-xl font-bold tabular-nums text-ink-muted mt-1';
   }
 
   if (hasSamples && equity.max_drawdown_pct !== null && Number.isFinite(maxDdPct)) {
     maxDdPctEl.textContent = `${normalizeRoundedZero(maxDdPct, 2).toFixed(2)}%`;
     maxDdPctEl.className = `font-display text-xs font-medium tabular-nums mt-0.5 ${
-      maxDdPct > 0 ? 'text-[#3f5760]' : 'text-[#526a73]'
+      maxDdPct > 0 ? 'text-ink-secondary' : 'text-ink-muted'
     }`;
   } else {
     maxDdPctEl.textContent = '采样不足';
-    maxDdPctEl.className = 'font-display text-xs font-medium tabular-nums text-[#526a73] mt-0.5';
+    maxDdPctEl.className = 'font-display text-xs font-medium tabular-nums text-ink-muted mt-0.5';
   }
 
   if (hasSamples && equity.current_drawdown_pct !== null && Number.isFinite(curDdPct)) {
     curDdPctEl.textContent = `${normalizeRoundedZero(curDdPct, 2).toFixed(2)}%`;
     curDdPctEl.className = `font-display text-xl font-bold tabular-nums mt-1 ${
-      curDdPct > 0 ? 'text-[#985506]' : 'text-[#3f5760]'
+      curDdPct > 0 ? 'text-warn' : 'text-ink-secondary'
     }`;
   } else {
     curDdPctEl.textContent = '—';
-    curDdPctEl.className = 'font-display text-xl font-bold tabular-nums text-[#526a73] mt-1';
+    curDdPctEl.className = 'font-display text-xl font-bold tabular-nums text-ink-muted mt-1';
   }
 }
 
@@ -379,7 +380,7 @@ export function renderLosingPositions(positions) {
     const key = 'WAIT';
     if (isRenderUnchanged(body, key)) return;
     countEl.textContent = '等待账本';
-    showTableMessage(body, 4, 'py-8 text-center text-[#526a73]', '等待账本数据');
+    showTableMessage(body, 4, 'py-8 text-center text-ink-muted', '等待账本数据');
     saveRenderSnapshot(body, key);
     return;
   }
@@ -387,7 +388,7 @@ export function renderLosingPositions(positions) {
     const key = 'EMPTY';
     if (isRenderUnchanged(body, key)) return;
     countEl.textContent = '0 持仓';
-    showTableMessage(body, 4, 'py-8 text-center text-[#526a73]', '暂无托管持仓');
+    showTableMessage(body, 4, 'py-8 text-center text-ink-muted', '暂无托管持仓');
     saveRenderSnapshot(body, key);
     return;
   }
@@ -424,25 +425,25 @@ export function renderLosingPositions(positions) {
     const message = pricedPositions.length > 0
       ? '当前无浮亏持仓'
       : '持仓价格将在下一轮巡检后显示';
-    showTableMessage(body, 4, 'py-8 text-center text-[#0a7052]', message);
+    showTableMessage(body, 4, 'py-8 text-center text-gain', message);
     saveRenderSnapshot(body, key);
     return;
   }
 
   const rows = topLosses.map(position => {
-    const row = createNode('tr', 'hover:bg-[#f2f7f5] transition-colors');
+    const row = createNode('tr', 'hover:bg-surface-hover transition-colors');
     const symbolCell = createNode('td', 'py-2 pr-1.5 sm:pr-2 whitespace-nowrap');
     symbolCell.append(
       buildSymbolLocateButton(
         position.symbol,
-        'font-display font-semibold text-[#102128]',
+        'font-display font-semibold text-ink',
         '在持仓工作台中定位',
       ),
     );
     const tierCell = createNode('td', 'py-2 px-1.5 sm:px-2');
     tierCell.append(buildTierBadgeNode(position));
 
-    const timeCell = createNode('td', 'py-2 pl-1.5 sm:pl-2 text-right font-mono tabular-nums text-[#526a73] whitespace-nowrap');
+    const timeCell = createNode('td', 'py-2 pl-1.5 sm:pl-2 text-right font-mono tabular-nums text-ink-muted whitespace-nowrap');
     if (Number.isFinite(Number(position.price_captured_at_ms))) {
       timeCell.append(createTimeNode(Number(position.price_captured_at_ms), '', formatBeijingHm));
     } else {
@@ -452,7 +453,7 @@ export function renderLosingPositions(positions) {
     row.append(
       symbolCell,
       tierCell,
-      createNode('td', 'py-2 px-1.5 sm:px-2 text-right font-display tabular-nums font-semibold text-[#bd2b2b] whitespace-nowrap', formatSignedUsd(position.estimated_unrealized_pnl)),
+      createNode('td', 'py-2 px-1.5 sm:px-2 text-right font-display tabular-nums font-semibold text-loss whitespace-nowrap', formatSignedUsd(position.estimated_unrealized_pnl)),
       timeCell,
     );
     return row;
@@ -469,7 +470,7 @@ export function renderTierExposure(exposure) {
     const key = state.ledgerAvailable ? 'EMPTY' : 'WAIT';
     if (isRenderUnchanged(container, key)) return;
     countEl.textContent = state.ledgerAvailable ? '暂无持仓' : '等待账本';
-    showMessage(container, 'text-xs text-[#526a73] py-4', '暂无托管持仓');
+    showMessage(container, 'text-xs text-ink-muted py-4', '暂无托管持仓');
     saveRenderSnapshot(container, key);
     return;
   }
@@ -487,9 +488,9 @@ export function renderTierExposure(exposure) {
   countEl.textContent = `${exposure.priced_positions}/${exposure.total_positions} 已估值`;
 
   const tiers = [
-    { key: 't1', label: 'T1 敞口', barColor: '#1a7692' },
-    { key: 't2', label: 'T2 敞口 (含半仓)', barColor: '#b86c0e' },
-    { key: 't3', label: 'T3 敞口 (含减仓)', barColor: '#cc3b3b' },
+    { key: 't1', label: 'T1 敞口', barColor: 'var(--tier-t1-bar)' },
+    { key: 't2', label: 'T2 敞口 (含半仓)', barColor: 'var(--tier-t2-bar)' },
+    { key: 't3', label: 'T3 敞口 (含减仓)', barColor: 'var(--tier-t3-bar)' },
   ];
 
   const rows = tiers.map(tier => {
@@ -497,14 +498,14 @@ export function renderTierExposure(exposure) {
     const ratio = exposure.total > 0 ? (amount / exposure.total) * 100 : 0;
     const row = document.createElement('div');
     const labels = createNode('div', 'flex items-center justify-between gap-2 text-xs mb-1.5');
-    const amountLabel = createNode('span', 'font-display tabular-nums text-[#102128] font-semibold whitespace-nowrap');
+    const amountLabel = createNode('span', 'font-display tabular-nums text-ink font-semibold whitespace-nowrap');
     amountLabel.append(
       document.createTextNode(`${formatUsd(amount)} `),
-      createNode('span', 'text-[#526a73] font-medium', `${ratio.toFixed(1)}%`),
+      createNode('span', 'text-ink-muted font-medium', `${ratio.toFixed(1)}%`),
     );
-    labels.append(createNode('span', 'text-[#3f5760]', tier.label), amountLabel);
+    labels.append(createNode('span', 'text-ink-secondary', tier.label), amountLabel);
 
-    const track = createNode('div', 'viz-bar-track h-2 rounded-sm bg-[#eaf0ee] overflow-hidden');
+    const track = createNode('div', 'viz-bar-track h-2 rounded-sm bg-surface-subtle overflow-hidden');
     const bar = createNode('div', 'viz-bar-fill h-full rounded-sm');
     bar.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio / 100)).toFixed(4)})`;
     bar.style.backgroundColor = tier.barColor;
@@ -513,10 +514,10 @@ export function renderTierExposure(exposure) {
     return row;
   });
 
-  const total = createNode('div', 'flex items-center justify-between border-t border-[#e3ece9] pt-2.5 text-xs');
+  const total = createNode('div', 'flex items-center justify-between border-t border-border-subtle pt-2.5 text-xs');
   total.append(
-    createNode('span', 'text-[#526a73]', '已估值总敞口'),
-    createNode('span', 'font-display tabular-nums font-bold text-[#102128]', formatUsd(exposure.total)),
+    createNode('span', 'text-ink-muted', '已估值总敞口'),
+    createNode('span', 'font-display tabular-nums font-bold text-ink', formatUsd(exposure.total)),
   );
   container.replaceChildren(...rows, total);
   saveRenderSnapshot(container, key);
@@ -534,7 +535,7 @@ export function renderCosts(costs) {
     weeklyCommEl.textContent = '—';
     weeklyCountEl.textContent = '—';
     otherFeesNote.classList.add('hidden');
-    showMessage(rows, 'text-xs text-[#526a73] py-2', '等待账本数据');
+    showMessage(rows, 'text-xs text-ink-muted py-2', '等待账本数据');
     saveRenderSnapshot(rows, key);
     return;
   }
@@ -560,7 +561,7 @@ export function renderCosts(costs) {
   otherFeesNote.classList.toggle('hidden', warnings.length === 0);
 
   if (days.length === 0) {
-    showMessage(rows, 'text-xs text-[#526a73] py-2', '近 7 日暂无成交');
+    showMessage(rows, 'text-xs text-ink-muted py-2', '近 7 日暂无成交');
     saveRenderSnapshot(rows, key);
     return;
   }
@@ -570,21 +571,21 @@ export function renderCosts(costs) {
   const dayRows = recentDays.map(day => {
     const ratio = Math.min(100, (Number(day.commission_usdt) / maxDayCost) * 100);
     const row = createNode('div', 'grid grid-cols-[44px_1fr_auto] items-center gap-2.5 text-xs');
-    const date = createNode('time', 'text-[#526a73] font-mono tabular-nums', day.day.slice(5));
+    const date = createNode('time', 'text-ink-muted font-mono tabular-nums', day.day.slice(5));
     date.dateTime = day.day;
 
     const barWrap = createNode('div', 'flex items-center gap-2 min-w-0');
-    const track = createNode('div', 'viz-bar-track flex-1 h-1.5 rounded-sm bg-[#eaf0ee] overflow-hidden');
-    const fill = createNode('div', 'viz-bar-fill h-full rounded-sm bg-[#1a7692]');
+    const track = createNode('div', 'viz-bar-track flex-1 h-1.5 rounded-sm bg-surface-subtle overflow-hidden');
+    const fill = createNode('div', 'viz-bar-fill h-full rounded-sm bg-tier-t1-bar');
     const scale = day.commission_usdt > 0 ? Math.max(0.06, Math.min(1, ratio / 100)) : 0;
     fill.style.transform = `scaleX(${scale.toFixed(4)})`;
     track.append(fill);
-    barWrap.append(track, createNode('span', 'text-xs tabular-nums text-[#526a73] w-9 text-right shrink-0', `${day.fill_count}笔`));
+    barWrap.append(track, createNode('span', 'text-xs tabular-nums text-ink-muted w-9 text-right shrink-0', `${day.fill_count}笔`));
 
     row.append(
       date,
       barWrap,
-      createNode('span', 'text-[#102128] font-display tabular-nums font-semibold text-right min-w-[3.5rem] w-auto shrink-0', formatUsd(day.commission_usdt)),
+      createNode('span', 'text-ink font-display tabular-nums font-semibold text-right min-w-[3.5rem] w-auto shrink-0', formatUsd(day.commission_usdt)),
     );
     return row;
   });
@@ -608,9 +609,9 @@ export function renderExecutionIssues(issues) {
 
   const setCriticalHeader = (hasCritical) => {
     if (!headerEl) return;
-    headerEl.classList.toggle('bg-[#fef5f5]', hasCritical);
-    headerEl.classList.toggle('border-[#f0b5b5]', hasCritical);
-    headerEl.classList.toggle('border-[#ebf1ef]', !hasCritical);
+    headerEl.classList.toggle('bg-loss-tint', hasCritical);
+    headerEl.classList.toggle('border-loss-border', hasCritical);
+    headerEl.classList.toggle('border-border-subtle', !hasCritical);
   };
 
   const labels = {
@@ -633,8 +634,8 @@ export function renderExecutionIssues(issues) {
     if (isRenderUnchanged(container, key)) return;
     setCriticalHeader(false);
     countEl.textContent = '等待账本';
-    countEl.className = 'text-xs tabular-nums px-2 py-0.5 rounded-full bg-[#eaf0ee] text-[#3f5760]';
-    showMessage(container, 'text-xs text-[#526a73] py-6 text-center', '等待账本数据');
+    countEl.className = 'text-xs tabular-nums px-2 py-0.5 rounded-full bg-surface-subtle text-ink-secondary';
+    showMessage(container, 'text-xs text-ink-muted py-6 text-center', '等待账本数据');
     saveRenderSnapshot(container, key);
     updateExecutionIssuesScrollHint();
     return;
@@ -658,16 +659,16 @@ export function renderExecutionIssues(issues) {
   if (sortedIssues.length === 0) {
     setCriticalHeader(false);
     countEl.textContent = '正常 · 0 项';
-    countEl.className = 'text-xs tabular-nums font-semibold px-2 py-0.5 rounded-full bg-[#e6f5ef] text-[#0a7052] border border-[#a5dcc8]';
+    countEl.className = 'text-xs tabular-nums font-semibold px-2 py-0.5 rounded-full bg-gain-bg text-gain border border-gain-border';
 
-    const okRow = createNode('div', 'py-5 flex items-center gap-2 text-xs text-[#0a7052]');
-    okRow.innerHTML = `
-      <svg class="w-4 h-4 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-        <path d="m9 11 3 3L22 4"/>
-      </svg>
-      <span>巡检执行正常，无待处理异常</span>
-    `;
+    const okRow = createNode('div', 'py-5 flex items-center gap-2 text-xs text-gain');
+    okRow.append(
+      createSvgIcon([
+        { d: 'M22 11.08V12a10 10 0 1 1-5.93-9.14' },
+        { d: 'm9 11 3 3L22 4' },
+      ]),
+      createNode('span', '', '巡检执行正常，无待处理异常'),
+    );
     container.replaceChildren(okRow);
     saveRenderSnapshot(container, key);
     updateExecutionIssuesScrollHint();
@@ -678,38 +679,53 @@ export function renderExecutionIssues(issues) {
   setCriticalHeader(criticalCount > 0);
   countEl.textContent = criticalCount > 0 ? `${sortedIssues.length} 项 (${criticalCount} 高优)` : `${sortedIssues.length} 项提示`;
   countEl.className = criticalCount > 0
-    ? 'text-xs tabular-nums font-semibold px-2 py-0.5 rounded-full bg-[#fcecec] text-[#bd2b2b] border border-[#f0b5b5]'
-    : 'text-xs tabular-nums font-semibold px-2 py-0.5 rounded-full bg-[#fdf4e3] text-[#985506] border border-[#ebcc94]';
+    ? 'text-xs tabular-nums font-semibold px-2 py-0.5 rounded-full bg-loss-bg text-loss border border-loss-border'
+    : 'text-xs tabular-nums font-semibold px-2 py-0.5 rounded-full bg-warn-bg text-warn border border-warn-border';
 
   container.replaceChildren(...sortedIssues.map(issue => {
     const isCritical = CRITICAL_ISSUE_CATEGORIES.has(issue.category);
     const item = createNode(
       'article',
       isCritical
-        ? 'py-3 -mx-4 sm:-mx-5 px-4 sm:px-5 bg-[#fff9f9]'
+        ? 'py-3 -mx-4 sm:-mx-5 px-4 sm:px-5 bg-loss-tint-soft'
         : 'py-3 first:pt-2.5 last:pb-1',
     );
     const header = createNode('div', 'flex items-center justify-between gap-2');
 
     const titleWrap = createNode('div', 'flex items-center gap-1.5 min-w-0');
-    const iconWrap = createNode('span', isCritical ? 'text-[#bd2b2b] shrink-0' : 'text-[#985506] shrink-0');
-    iconWrap.setAttribute('aria-hidden', 'true');
-    iconWrap.innerHTML = isCritical
-      ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
-      : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
+    const iconWrap = createNode('span', isCritical ? 'text-loss shrink-0' : 'text-warn shrink-0');
+    iconWrap.append(
+      isCritical
+        ? createSvgIcon(
+            [
+              { d: 'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z' },
+              { d: 'M12 9v4' },
+              { d: 'M12 17h.01' },
+            ],
+            { className: 'w-3.5 h-3.5', strokeWidth: '2.2' },
+          )
+        : createSvgIcon(
+            [
+              { tag: 'circle', cx: 12, cy: 12, r: 10 },
+              { d: 'M12 16v-4' },
+              { d: 'M12 8h.01' },
+            ],
+            { className: 'w-3.5 h-3.5', strokeWidth: '2' },
+          ),
+    );
     const isBatchSymbol = issue.category === 'REVIEW_RUN_ERROR' || issue.symbol === 'GLOBAL' || issue.symbol === 'SYSTEM';
     const symbolEl = isBatchSymbol
-      ? createNode('span', 'font-display text-xs font-bold text-[#102128] truncate', issue.symbol)
-      : buildSymbolLocateButton(issue.symbol, 'font-display text-xs font-bold text-[#102128] truncate', '在工作台中定位');
+      ? createNode('span', 'font-display text-xs font-bold text-ink truncate', issue.symbol)
+      : buildSymbolLocateButton(issue.symbol, 'font-display text-xs font-bold text-ink truncate', '在工作台中定位');
     titleWrap.append(iconWrap, symbolEl);
 
     const badgeClass = isCritical
-      ? 'text-xs font-semibold px-1.5 py-0.5 rounded bg-[#fcecec] text-[#bd2b2b] border border-[#f0b5b5] shrink-0 whitespace-nowrap'
-      : 'text-xs font-medium px-1.5 py-0.5 rounded bg-[#eaf0ee] text-[#3f5760] border border-[#d4dfdc] shrink-0 whitespace-nowrap';
+      ? 'text-xs font-semibold px-1.5 py-0.5 rounded bg-loss-bg text-loss border border-loss-border shrink-0 whitespace-nowrap'
+      : 'text-xs font-medium px-1.5 py-0.5 rounded bg-surface-subtle text-ink-secondary border border-border shrink-0 whitespace-nowrap';
     header.append(titleWrap, createNode('span', badgeClass, labels[issue.category] || issue.category));
 
-    const detail = createNode('p', 'text-xs text-[#3f5760] mt-1.5 break-words leading-relaxed', issue.detail);
-    const time = createTimeNode(issue.occurred_at_ms, 'block text-xs text-[#526a73] font-mono tabular-nums mt-1', formatBeijingDateTime);
+    const detail = createNode('p', 'text-xs text-ink-secondary mt-1.5 break-words leading-relaxed', issue.detail);
+    const time = createTimeNode(issue.occurred_at_ms, 'block text-xs text-ink-muted font-mono tabular-nums mt-1', formatBeijingDateTime);
     item.append(header, detail, time);
     return item;
   }));
@@ -728,7 +744,7 @@ export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills 
       subtitleEl.textContent = 'Top 10 已实现毛盈亏（未扣手续费与资金费）';
     }
     const message = !state.ledgerAvailable ? '等待账本数据' : '平仓流水待对账，收益排名暂不可用';
-    showMessage(container, 'col-span-full text-[#526a73] text-xs py-8 text-center', message);
+    showMessage(container, 'col-span-full text-ink-muted text-xs py-8 text-center', message);
     saveRenderSnapshot(container, key);
     return;
   }
@@ -738,7 +754,7 @@ export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills 
     if (subtitleEl) {
       subtitleEl.textContent = 'Top 10 已实现毛盈亏（未扣手续费与资金费）';
     }
-    showMessage(container, 'col-span-full text-[#526a73] text-xs py-8 text-center', '暂无收益排名记录');
+    showMessage(container, 'col-span-full text-ink-muted text-xs py-8 text-center', '暂无收益排名记录');
     saveRenderSnapshot(container, key);
     return;
   }
@@ -746,8 +762,9 @@ export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills 
   const query = state.searchQuery || '';
   const ranked = symbols.map((symbol, idx) => ({ ...symbol, rank: idx + 1 }));
   const filtered = query ? ranked.filter(s => s.symbol.includes(query)) : ranked;
+  const maxAbs = Math.max(...symbols.map(s => Math.abs(Number(s.realized_gross) || 0)), 0.01);
 
-  const key = JSON.stringify([query, filtered.map(s => [s.rank, s.symbol, s.realized_gross])]);
+  const key = JSON.stringify([query, symbols.length, maxAbs, filtered.map(s => [s.rank, s.symbol, s.realized_gross])]);
   if (isRenderUnchanged(container, key)) return;
 
   if (subtitleEl) {
@@ -757,14 +774,12 @@ export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills 
   }
 
   if (filtered.length === 0) {
-    showMessage(container, 'col-span-full text-[#526a73] text-xs py-8 text-center', 'Top 10 收益排行中无匹配该标的的记录', {
+    showMessage(container, 'col-span-full text-ink-muted text-xs py-8 text-center', 'Top 10 收益排行中无匹配该标的的记录', {
       withResetBtn: true,
     });
     saveRenderSnapshot(container, key);
     return;
   }
-
-  const maxAbs = Math.max(...symbols.map(s => Math.abs(Number(s.realized_gross) || 0)), 0.01);
 
   const rows = filtered.map((symbol) => {
     const val = Number(symbol.realized_gross);
@@ -773,23 +788,23 @@ export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills 
 
     const row = createNode(
       'div',
-      'grid grid-cols-[28px_minmax(0,1fr)_auto] sm:grid-cols-[32px_minmax(104px,140px)_minmax(80px,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 sm:gap-3 px-2 py-2.5 border-b border-[#eaf0ee] hover:bg-[#f2f7f5] transition-colors text-xs',
+      'grid grid-cols-[28px_minmax(0,1fr)_auto] sm:grid-cols-[32px_minmax(104px,140px)_minmax(80px,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 sm:gap-3 px-2 py-2.5 border-b border-border-subtle hover:bg-surface-hover transition-colors text-xs',
     );
     const rankEl = createNode(
       'span',
-      `font-display tabular-nums font-bold text-center ${symbol.rank <= 3 ? 'text-[#135d73]' : 'text-[#526a73]'}`,
+      `font-display tabular-nums font-bold text-center ${symbol.rank <= 3 ? 'text-accent' : 'text-ink-muted'}`,
       `#${symbol.rank}`,
     );
     const symEl = buildSymbolLocateButton(
       symbol.symbol,
-      'font-display font-semibold text-[#102128] min-w-0 truncate text-left',
+      'font-display font-semibold text-ink min-w-0 truncate text-left',
       '在工作台中查看',
     );
 
-    const track = createNode('div', 'viz-bar-track col-span-full sm:col-span-1 order-last sm:order-none h-2 rounded-sm bg-[#eaf0ee] overflow-hidden');
+    const track = createNode('div', 'viz-bar-track col-span-full sm:col-span-1 order-last sm:order-none h-2 rounded-sm bg-surface-subtle overflow-hidden');
     const fill = createNode('div', 'viz-bar-fill h-full rounded-sm');
     fill.style.transform = `scaleX(${(widthPct / 100).toFixed(4)})`;
-    fill.style.backgroundColor = val > 0 ? '#0a7052' : val < 0 ? '#bd2b2b' : '#768d88';
+    fill.style.backgroundColor = val > 0 ? 'var(--gain)' : val < 0 ? 'var(--loss)' : 'var(--border-strong)';
     track.append(fill);
 
     const valEl = createNode(

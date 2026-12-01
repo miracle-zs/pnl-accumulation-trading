@@ -309,13 +309,13 @@ export function formatCommission(value, asset) {
   return asset ? `${formattedQty} ${asset}` : formattedQty;
 }
 
-export function pnlColorClass(value, { zeroClass = 'text-[#3f5760]', nullClass = 'text-[#526a73]' } = {}) {
+export function pnlColorClass(value, { zeroClass = 'text-ink-secondary', nullClass = 'text-ink-muted' } = {}) {
   if (value === null || value === undefined || value === '') return nullClass;
   const amount = Number(value);
   if (!Number.isFinite(amount)) return nullClass;
   const clean = normalizeRoundedZero(amount, 2);
-  if (clean > 0) return 'text-[#0a7052]';
-  if (clean < 0) return 'text-[#bd2b2b]';
+  if (clean > 0) return 'text-gain';
+  if (clean < 0) return 'text-loss';
   return zeroClass;
 }
 
@@ -324,6 +324,33 @@ export function createNode(tag, className, text) {
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
   return element;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export function createSvgIcon(shapes, {
+  className = 'w-4 h-4 shrink-0',
+  viewBox = '0 0 24 24',
+  strokeWidth = '2',
+} = {}) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', className);
+  svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', String(strokeWidth));
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const shape of shapes) {
+    const { tag = 'path', ...attrs } = shape;
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [attr, value] of Object.entries(attrs)) {
+      node.setAttribute(attr, String(value));
+    }
+    svg.append(node);
+  }
+  return svg;
 }
 
 export function createTimeNode(epochMs, className, formatter) {
@@ -340,7 +367,7 @@ export function showTableMessage(container, columns, className, message, { withR
     wrap.append(createNode('span', '', message));
     const resetBtn = createNode(
       'button',
-      'min-h-6 px-2.5 py-1 rounded border border-[#d4dfdc] bg-white text-xs font-semibold text-[#135d73] hover:bg-[#f2f7f5] transition-colors',
+      'min-h-6 px-2.5 py-1 rounded border border-border bg-white text-xs font-semibold text-accent hover:bg-surface-hover transition-colors',
       '重置筛选',
     );
     resetBtn.type = 'button';
@@ -364,7 +391,7 @@ export function showMessage(container, className, message, { withResetBtn = fals
   wrap.append(createNode('span', 'mr-2', message));
   const resetBtn = createNode(
     'button',
-    'min-h-6 px-2.5 py-1 rounded border border-[#d4dfdc] bg-white text-xs font-semibold text-[#135d73] hover:bg-[#f2f7f5] transition-colors',
+    'min-h-6 px-2.5 py-1 rounded border border-border bg-white text-xs font-semibold text-accent hover:bg-surface-hover transition-colors',
     '重置筛选',
   );
   resetBtn.type = 'button';
@@ -396,7 +423,7 @@ export function buildTierBadgeNode(position, extraClass = '') {
     `tier-badge ${extraClass} ${tierBadgeClass(position)}`.trim(),
   );
   if (isClosingPosition(position)) {
-    const dot = createNode('span', 'w-1.5 h-1.5 rounded-full bg-[#985506] shrink-0');
+    const dot = createNode('span', 'w-1.5 h-1.5 rounded-full bg-warn shrink-0');
     dot.setAttribute('aria-hidden', 'true');
     badge.append(dot);
   }

@@ -9,8 +9,8 @@ import {
   abortInFlightRequests,
   setRetryHandler,
   setOfflineBadge,
-} from './api.js?v=20261202-2';
-import { initChartResizeObserver, renderRetinaChart } from './chart.js?v=20261202-2';
+} from './api.js';
+import { initChartResizeObserver, renderRetinaChart } from './chart.js';
 import {
   state,
   hydratePersistedState,
@@ -29,7 +29,7 @@ import {
   renderFills,
   updateTableScrollAffordance,
   updateExecutionIssuesScrollHint,
-} from './renderers.js?v=20261202-2';
+} from './renderers.js';
 
 const SLOT_MS = 900_000;
 const FOCUSABLE_SELECTOR =

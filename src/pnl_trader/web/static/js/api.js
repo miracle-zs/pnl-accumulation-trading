@@ -1,6 +1,6 @@
 // API Fetching and Data Synchronization Service
 
-import { renderRetinaChart, setChartVisualState } from './chart.js?v=20261202-2';
+import { renderRetinaChart, setChartVisualState } from './chart.js';
 import {
   state,
   POSITIONS_COL_COUNT,
@@ -22,7 +22,7 @@ import {
   countCriticalExecutionIssues,
   renderFills,
   renderRanking,
-} from './renderers.js?v=20261202-2';
+} from './renderers.js';
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -195,7 +195,7 @@ function buildRetryMessageNode(className, message) {
   text.textContent = `${message} `;
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'min-h-6 px-2 py-1 inline-flex items-center rounded font-semibold text-[#135d73] underline hover:text-[#0e4a5c]';
+  btn.className = 'min-h-6 px-2 py-1 inline-flex items-center rounded font-semibold text-accent underline hover:text-accent-hover';
   btn.textContent = '点击重试';
   btn.addEventListener('click', () => triggerRetry());
   wrap.append(text, btn);
@@ -214,7 +214,7 @@ function setEquityPeriodErrorStatus(targetPeriod, fallbackPeriod, errDetail) {
   const targetLabel = PERIOD_LABELS[targetPeriod] || targetPeriod;
   const fallbackLabel = PERIOD_LABELS[fallbackPeriod] || fallbackPeriod;
   snapshotStatus.textContent = `切换「${targetLabel}」失败（${errDetail}），当前仍显示「${fallbackLabel}」`;
-  snapshotStatus.className = 'text-xs mt-0.5 tabular-nums text-[#bd2b2b] font-medium';
+  snapshotStatus.className = 'text-xs mt-0.5 tabular-nums text-loss font-medium';
   snapshotStatus.setAttribute('aria-busy', 'false');
 }
 
@@ -223,38 +223,38 @@ function renderInitialFailurePlaceholders(errDetail) {
   const row = document.createElement('tr');
   const cell = document.createElement('td');
   cell.colSpan = POSITIONS_COL_COUNT;
-  cell.className = 'py-12 text-center text-[#bd2b2b] font-sans';
+  cell.className = 'py-12 text-center text-loss font-sans';
   cell.append(buildRetryMessageNode('inline-flex items-center gap-1', `持仓数据加载失败（${errDetail}）`));
   row.append(cell);
   tbody.replaceChildren(row);
 
   document.getElementById('buy-fills-list').replaceChildren(
-    buildRetryMessageNode('text-[#bd2b2b] text-xs py-6 text-center', `买入成交加载失败（${errDetail}）`),
+    buildRetryMessageNode('text-loss text-xs py-6 text-center', `买入成交加载失败（${errDetail}）`),
   );
   document.getElementById('sell-fills-list').replaceChildren(
-    buildRetryMessageNode('text-[#bd2b2b] text-xs py-6 text-center', `卖出成交加载失败（${errDetail}）`),
+    buildRetryMessageNode('text-loss text-xs py-6 text-center', `卖出成交加载失败（${errDetail}）`),
   );
   document.getElementById('ranking-container').replaceChildren(
-    buildRetryMessageNode('col-span-full text-[#bd2b2b] text-xs py-8 text-center', `收益排行加载失败（${errDetail}）`),
+    buildRetryMessageNode('col-span-full text-loss text-xs py-8 text-center', `收益排行加载失败（${errDetail}）`),
   );
 
   const snapshotStatus = document.getElementById('equity-snapshot-status');
   snapshotStatus.textContent = `账户净值采样加载失败（${errDetail}）`;
-  snapshotStatus.className = 'text-xs mt-0.5 tabular-nums text-[#bd2b2b] font-medium';
+  snapshotStatus.className = 'text-xs mt-0.5 tabular-nums text-loss font-medium';
   snapshotStatus.setAttribute('aria-busy', 'false');
   setChartVisualState('error', `账户净值曲线加载失败（${errDetail}）`);
 
   document.getElementById('position-summary-text').textContent = '同步失败，请重试';
 
-  setContainerErrorText('execution-issues', 'text-xs text-[#bd2b2b] py-6 text-center', '执行状态加载失败');
-  setContainerErrorText('tier-exposure-list', 'text-xs text-[#bd2b2b] py-4', '持仓敞口加载失败');
-  setContainerErrorText('cost-days', 'text-xs text-[#bd2b2b] py-2', '交易成本加载失败');
+  setContainerErrorText('execution-issues', 'text-xs text-loss py-6 text-center', '执行状态加载失败');
+  setContainerErrorText('tier-exposure-list', 'text-xs text-loss py-4', '持仓敞口加载失败');
+  setContainerErrorText('cost-days', 'text-xs text-loss py-2', '交易成本加载失败');
 
   const losersList = document.getElementById('losers-list');
   const loserRow = document.createElement('tr');
   const loserCell = document.createElement('td');
   loserCell.colSpan = 4;
-  loserCell.className = 'py-8 text-center text-[#bd2b2b]';
+  loserCell.className = 'py-8 text-center text-loss';
   loserCell.textContent = '持仓数据加载失败';
   loserRow.append(loserCell);
   losersList.replaceChildren(loserRow);
@@ -297,7 +297,7 @@ export async function fetchEquity(period) {
   const snapshotStatus = document.getElementById('equity-snapshot-status');
   const targetLabel = PERIOD_LABELS[period] || period;
   snapshotStatus.textContent = `正在切换至「${targetLabel}」权益走势...`;
-  snapshotStatus.className = 'text-xs mt-0.5 tabular-nums text-[#135d73] font-medium';
+  snapshotStatus.className = 'text-xs mt-0.5 tabular-nums text-accent font-medium';
   snapshotStatus.setAttribute('aria-busy', 'true');
   setChartVisualState('switching');
 

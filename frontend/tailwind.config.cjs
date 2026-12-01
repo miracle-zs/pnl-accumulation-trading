@@ -23,18 +23,23 @@ module.exports = {
           surface: "var(--shell-surface)",
           "surface-hover": "var(--shell-surface-hover)",
           border: "var(--shell-border)",
+          "border-strong": "var(--shell-border-strong)",
           text: "var(--shell-text)",
+          "text-soft": "var(--shell-text-soft)",
           muted: "var(--shell-muted)",
           beacon: "var(--shell-beacon)",
         },
         canvas: "var(--bg)",
         surface: {
           DEFAULT: "var(--surface)",
+          muted: "var(--surface-muted)",
           subtle: "var(--surface-subtle)",
           hover: "var(--surface-hover)",
         },
         border: {
           DEFAULT: "var(--border)",
+          subtle: "var(--border-subtle)",
+          muted: "var(--border-muted)",
           strong: "var(--border-strong)",
         },
         ink: {
@@ -46,6 +51,7 @@ module.exports = {
           DEFAULT: "var(--accent)",
           hover: "var(--accent-hover)",
           soft: "var(--accent-soft)",
+          border: "var(--accent-border)",
         },
         gain: {
           DEFAULT: "var(--gain)",
@@ -56,6 +62,8 @@ module.exports = {
           DEFAULT: "var(--loss)",
           bg: "var(--loss-bg)",
           border: "var(--loss-border)",
+          tint: "var(--loss-tint)",
+          "tint-soft": "var(--loss-tint-soft)",
         },
         warn: {
           DEFAULT: "var(--warn)",

@@ -8,14 +8,14 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='4' fill='%230e2a33'/%3E%3Cpath d='M4 16.5L9 11.5l3.5 3L20 7' stroke='%2334d399' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M15.5 7H20v4.5' stroke='%2334d399' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/barlow-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/barlow-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="tailwind.css?v=20261202-2">
-  <link rel="modulepreload" href="js/app.js?v=20261202-2">
-  <link rel="modulepreload" href="js/api.js?v=20261202-2">
-  <link rel="modulepreload" href="js/chart.js?v=20261202-2">
-  <link rel="modulepreload" href="js/renderers.js?v=20261202-2">
-  <link rel="modulepreload" href="js/state.js?v=20261202-2">
-  <link rel="modulepreload" href="js/panels.js?v=20261202-2">
-  <link rel="modulepreload" href="js/workbench.js?v=20261202-2">
+  <link rel="stylesheet" href="tailwind.css">
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/api.js">
+  <link rel="modulepreload" href="js/chart.js">
+  <link rel="modulepreload" href="js/renderers.js">
+  <link rel="modulepreload" href="js/state.js">
+  <link rel="modulepreload" href="js/panels.js">
+  <link rel="modulepreload" href="js/workbench.js">
 </head>
 <body class="min-h-screen flex flex-col">
   <a href="#main-content" class="skip-link">跳至主要内容</a>
@@ -26,8 +26,8 @@
       <!-- Brand Identity & Ledger Status -->
       <div class="flex items-center justify-between md:justify-start gap-2.5 min-w-0">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="h-8 w-8 rounded bg-[#163b47] border border-[#2a5c6d] flex items-center justify-center shrink-0" aria-hidden="true">
-            <svg class="w-4 h-4 text-[#34d399]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <div class="h-8 w-8 rounded bg-shell-surface border border-shell-border-strong flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-4 h-4 text-shell-beacon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 16.5L8.5 11l4 3.5L21 6"/>
               <path d="M16 6h5v5"/>
               <path d="M3 20h18" stroke-opacity="0.45"/>
@@ -35,13 +35,13 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="font-display text-base sm:text-[18px] font-bold tracking-tight text-[#f2f7f6] truncate leading-tight">PNL Periodic Review Trader</h1>
+              <h1 class="font-display text-base sm:text-[18px] font-bold tracking-tight text-shell-text truncate leading-tight">PNL Periodic Review Trader</h1>
               <span id="system-status-badge" title="只读监控 · 数据源自本地 SQLite 状态库" class="status-pill status-shell-ok">
                 <span class="status-pill-dot" aria-hidden="true"></span>
                 <span id="system-status-text">只读本地账本</span>
               </span>
             </div>
-            <p class="text-xs text-[#9eb9c0] leading-tight mt-0.5 flex items-center gap-1.5 flex-wrap">
+            <p class="text-xs text-shell-muted leading-tight mt-0.5 flex items-center gap-1.5 flex-wrap">
               <span class="hidden lg:inline">币安 USDT 永续</span>
               <span id="last-sync-label" class="tabular-nums empty:hidden"></span>
             </p>
@@ -54,17 +54,17 @@
         <div class="shell-pill rounded px-2.5 sm:px-3 py-1.5 flex items-center gap-3 flex-1 md:flex-none">
           <div class="flex flex-col gap-1 flex-1 md:min-w-[168px]">
             <div class="flex items-center justify-between gap-2 text-xs leading-none">
-              <span class="text-[#9eb9c0] whitespace-nowrap">巡检 <span id="slot-window-label" class="font-mono tabular-nums text-[#d6e4e7]">--:--–--:--</span></span>
-              <span class="text-[#9eb9c0] whitespace-nowrap">下轮 <span id="countdown" class="font-mono font-semibold text-[#34d399] tabular-nums">--:--</span></span>
+              <span class="text-shell-muted whitespace-nowrap">巡检 <span id="slot-window-label" class="font-mono tabular-nums text-shell-text-soft">--:--–--:--</span></span>
+              <span class="text-shell-muted whitespace-nowrap">下轮 <span id="countdown" class="font-mono font-semibold text-shell-beacon tabular-nums">--:--</span></span>
             </div>
             <div class="slot-rail" aria-hidden="true">
               <div id="slot-progress-fill" class="slot-rail-fill"></div>
             </div>
           </div>
-          <div id="trading-uptime-divider" class="h-6 w-px bg-[#255362] hidden" aria-hidden="true"></div>
+          <div id="trading-uptime-divider" class="h-6 w-px bg-shell-border hidden" aria-hidden="true"></div>
           <div id="trading-uptime-wrap" class="hidden flex-col text-xs leading-tight shrink-0">
-            <span class="text-[#9eb9c0]">运行时长</span>
-            <span id="trading-uptime" class="font-display font-semibold text-[#f2f7f6] tabular-nums mt-0.5">—</span>
+            <span class="text-shell-muted">运行时长</span>
+            <span id="trading-uptime" class="font-display font-semibold text-shell-text tabular-nums mt-0.5">—</span>
           </div>
         </div>
 
@@ -85,20 +85,20 @@
   <main id="main-content" tabindex="-1" class="flex-1 min-w-0 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col gap-4 sm:gap-5 focus:outline-none">
 
     <!-- Workspace Error / Stale-Data Banner (shown when API sync fails) -->
-    <div id="dashboard-error-banner" role="alert" class="hidden rounded border border-[#f0b5b5] bg-[#fcecec] px-4 py-3 text-xs text-[#102128]">
+    <div id="dashboard-error-banner" role="alert" class="hidden rounded border border-loss-border bg-loss-bg px-4 py-3 text-xs text-ink">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div class="flex items-start gap-2.5 min-w-0">
-          <svg class="w-4 h-4 text-[#bd2b2b] shrink-0 mt-0.5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="w-4 h-4 text-loss shrink-0 mt-0.5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
             <path d="M12 9v4"/>
             <path d="M12 17h.01"/>
           </svg>
           <div class="min-w-0">
-            <p id="error-banner-message" class="font-semibold text-[#bd2b2b]">数据刷新失败</p>
-            <p id="error-banner-meta" class="text-[#3f5760] mt-0.5 tabular-nums"></p>
+            <p id="error-banner-message" class="font-semibold text-loss">数据刷新失败</p>
+            <p id="error-banner-meta" class="text-ink-secondary mt-0.5 tabular-nums"></p>
           </div>
         </div>
-        <button id="btn-retry-sync" type="button" class="shrink-0 self-start sm:self-center rounded border border-[#f0b5b5] bg-white px-3 py-1.5 text-xs font-semibold text-[#bd2b2b] hover:bg-[#f2f7f5] transition-colors">
+        <button id="btn-retry-sync" type="button" class="shrink-0 self-start sm:self-center rounded border border-loss-border bg-white px-3 py-1.5 text-xs font-semibold text-loss hover:bg-surface-hover transition-colors">
           立即重试
         </button>
       </div>
@@ -108,58 +108,58 @@
     <section class="ledger-plane" aria-label="核心账户指标">
       <div class="grid grid-cols-2 lg:grid-cols-4">
         <!-- Metric 1: Total Equity -->
-        <div class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5 border-b border-r lg:border-b-0 border-[#d4dfdc]">
+        <div class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5 border-b border-r lg:border-b-0 border-border">
           <div class="flex flex-wrap flex-col sm:flex-row sm:items-center sm:justify-between items-start gap-1 min-h-[1.5rem]">
-            <span class="text-xs font-medium text-[#3f5760]">账户总权益</span>
-            <span id="equity-change-badge" class="font-display tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded bg-[#eaf0ee] text-[#3f5760]">—</span>
+            <span class="text-xs font-medium text-ink-secondary">账户总权益</span>
+            <span id="equity-change-badge" class="font-display tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded bg-surface-subtle text-ink-secondary">—</span>
           </div>
-          <div id="kpi-equity" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-[#102128] min-w-0">—</div>
-          <div class="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-[#ebf1ef]">
-            <span class="text-[#526a73]">可用余额</span>
-            <span id="kpi-available" class="font-display font-semibold tabular-nums text-[#102128]">—</span>
+          <div id="kpi-equity" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-ink min-w-0">—</div>
+          <div class="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-border-subtle">
+            <span class="text-ink-muted">可用余额</span>
+            <span id="kpi-available" class="font-display font-semibold tabular-nums text-ink">—</span>
           </div>
         </div>
 
         <!-- Metric 2: Cumulative Realized Net -->
-        <div class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5 border-b lg:border-b-0 lg:border-r border-[#d4dfdc]">
+        <div class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5 border-b lg:border-b-0 lg:border-r border-border">
           <div class="flex flex-wrap flex-col sm:flex-row sm:items-center sm:justify-between items-start gap-1 min-h-[1.5rem]">
-            <span class="text-xs font-medium text-[#3f5760]">累计已实现净盈亏</span>
-            <span id="kpi-fill-count" class="text-xs leading-5 tabular-nums text-[#526a73]">—</span>
+            <span class="text-xs font-medium text-ink-secondary">累计已实现净盈亏</span>
+            <span id="kpi-fill-count" class="text-xs leading-5 tabular-nums text-ink-muted">—</span>
           </div>
-          <div id="kpi-realized-cash" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-[#102128] min-w-0">—</div>
-          <p id="kpi-realized-note" class="text-xs text-[#526a73] leading-snug">已扣手续费 · 未计资金费</p>
-          <div class="mt-auto pt-2 border-t border-[#ebf1ef]">
+          <div id="kpi-realized-cash" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-ink min-w-0">—</div>
+          <p id="kpi-realized-note" class="text-xs text-ink-muted leading-snug">已扣手续费 · 未计资金费</p>
+          <div class="mt-auto pt-2 border-t border-border-subtle">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="text-[#526a73]">今日净盈亏</span>
-              <span id="kpi-today-pnl" class="font-display font-semibold tabular-nums text-[#102128]">—</span>
+              <span class="text-ink-muted">今日净盈亏</span>
+              <span id="kpi-today-pnl" class="font-display font-semibold tabular-nums text-ink">—</span>
             </div>
-            <p id="kpi-today-note" class="hidden text-xs text-[#985506] mt-0.5 leading-snug"></p>
+            <p id="kpi-today-note" class="hidden text-xs text-warn mt-0.5 leading-snug"></p>
           </div>
         </div>
 
         <!-- Metric 3: Floating Unrealized PnL -->
-        <div class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5 border-r border-[#d4dfdc]">
+        <div class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5 border-r border-border">
           <div class="flex flex-wrap flex-col sm:flex-row sm:items-center sm:justify-between items-start gap-1 min-h-[1.5rem]">
-            <span class="text-xs font-medium text-[#3f5760]">持仓浮动盈亏</span>
-            <span id="kpi-active-symbols" class="text-xs leading-5 tabular-nums text-[#526a73]">—</span>
+            <span class="text-xs font-medium text-ink-secondary">持仓浮动盈亏</span>
+            <span id="kpi-active-symbols" class="text-xs leading-5 tabular-nums text-ink-muted">—</span>
           </div>
-          <div id="kpi-unrealized-pnl" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-[#102128] min-w-0">—</div>
-          <div class="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-[#ebf1ef]">
-            <span class="text-[#526a73]">盈亏分布</span>
-            <span id="kpi-position-status" class="font-display font-semibold tabular-nums text-[#3f5760]">—</span>
+          <div id="kpi-unrealized-pnl" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-ink min-w-0">—</div>
+          <div class="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-border-subtle">
+            <span class="text-ink-muted">盈亏分布</span>
+            <span id="kpi-position-status" class="font-display font-semibold tabular-nums text-ink-secondary">—</span>
           </div>
         </div>
 
         <!-- Metric 4: Position Notional & Leverage -->
         <div id="kpi-notional-cell" class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5 transition-colors">
           <div class="flex flex-wrap flex-col sm:flex-row sm:items-center sm:justify-between items-start gap-1 min-h-[1.5rem]">
-            <span class="text-xs font-medium text-[#3f5760]">持仓名义总额</span>
-            <span id="kpi-actual-leverage" class="font-display tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded bg-[#e7f3f6] text-[#135d73]">实际杠杆 —</span>
+            <span class="text-xs font-medium text-ink-secondary">持仓名义总额</span>
+            <span id="kpi-actual-leverage" class="font-display tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded bg-tier-t1-bg text-accent">实际杠杆 —</span>
           </div>
-          <div id="kpi-notional" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-[#102128] min-w-0">—</div>
-          <div class="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-[#ebf1ef]">
-            <span class="text-[#526a73]">可用保证金</span>
-            <span id="kpi-margin-cushion" class="font-display font-semibold tabular-nums text-[#102128]">—</span>
+          <div id="kpi-notional" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-ink min-w-0">—</div>
+          <div class="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-border-subtle">
+            <span class="text-ink-muted">可用保证金</span>
+            <span id="kpi-margin-cushion" class="font-display font-semibold tabular-nums text-ink">—</span>
           </div>
         </div>
       </div>
@@ -169,10 +169,10 @@
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5">
       <!-- Equity Curve Canvas -->
       <section class="xl:col-span-8 ledger-plane p-4 sm:p-5 flex flex-col justify-between">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-[#eaf0ee]">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-border-subtle">
           <div>
-            <h2 class="text-sm font-semibold text-[#102128]">账户权益走势</h2>
-            <p id="equity-snapshot-status" class="text-xs text-[#526a73] mt-0.5 tabular-nums">等待账户净值采样</p>
+            <h2 class="text-sm font-semibold text-ink">账户权益走势</h2>
+            <p id="equity-snapshot-status" class="text-xs text-ink-muted mt-0.5 tabular-nums">等待账户净值采样</p>
           </div>
 
           <div class="seg-group self-start sm:self-auto" role="group" aria-label="走势图时间跨度切换">
@@ -184,22 +184,22 @@
 
         <div class="relative w-full h-64 sm:h-72 lg:h-80 mt-2 touch-pan-y select-none transition-opacity duration-150" id="canvas-container">
           <canvas id="equity-canvas" role="img" tabindex="0" aria-label="账户权益走势图，正在加载采样数据" class="w-full h-full block cursor-crosshair"></canvas>
-          <div id="chart-empty-overlay" class="hidden absolute inset-0 flex items-center justify-center text-xs text-[#526a73] px-4 text-center pointer-events-none"></div>
+          <div id="chart-empty-overlay" class="hidden absolute inset-0 flex items-center justify-center text-xs text-ink-muted px-4 text-center pointer-events-none"></div>
           <div id="chart-sr-status" role="status" aria-live="polite" class="sr-only"></div>
           <div id="chart-tooltip" class="chart-tooltip absolute hidden pointer-events-none px-3 py-2 text-xs z-20 min-w-[156px]">
-            <div id="tooltip-time" class="text-[#9eb9c0] font-mono text-xs tabular-nums">--</div>
+            <div id="tooltip-time" class="text-shell-muted font-mono text-xs tabular-nums">--</div>
             <div class="flex items-center justify-between gap-3 mt-1">
               <div class="flex items-center gap-1.5">
-                <span id="tooltip-indicator" class="w-2 h-2 rounded-full bg-[#34d399]"></span>
-                <span class="text-[#d6e4e7]">权益</span>
+                <span id="tooltip-indicator" class="w-2 h-2 rounded-full bg-shell-beacon"></span>
+                <span class="text-shell-text-soft">权益</span>
               </div>
               <span id="tooltip-val" class="font-display font-bold tabular-nums text-white">--</span>
             </div>
-            <div id="tooltip-delta" class="text-xs font-display tabular-nums text-right mt-0.5 text-[#9eb9c0]"></div>
+            <div id="tooltip-delta" class="text-xs font-display tabular-nums text-right mt-0.5 text-shell-muted"></div>
           </div>
         </div>
 
-        <div id="chart-axis-footer" class="chart-axis-footer flex items-center justify-between gap-3 text-xs font-mono tabular-nums text-[#526a73] pt-2 border-t border-[#eaf0ee] mt-1">
+        <div id="chart-axis-footer" class="chart-axis-footer flex items-center justify-between gap-3 text-xs font-mono tabular-nums text-ink-muted pt-2 border-t border-border-subtle mt-1">
           <time id="chart-start-time" class="whitespace-nowrap">—</time>
           <time id="chart-latest-time" class="whitespace-nowrap">—</time>
         </div>
@@ -208,36 +208,36 @@
       <!-- Consolidated Risk & Anomaly Triage Panel (2-col on tablet md–lg, stacked on mobile & xl) -->
       <aside class="xl:col-span-4 ledger-plane grid grid-cols-1 md:grid-cols-12 xl:flex xl:flex-col overflow-hidden" aria-label="回撤与执行风险">
         <!-- Drawdown Section -->
-        <div class="md:col-span-5 xl:col-span-12 p-4 sm:p-5 border-b md:border-b-0 md:border-r xl:border-r-0 xl:border-b border-[#d4dfdc] flex flex-col">
+        <div class="md:col-span-5 xl:col-span-12 p-4 sm:p-5 border-b md:border-b-0 md:border-r xl:border-r-0 xl:border-b border-border flex flex-col">
           <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-[#102128]" title="按周期净值快照计算，账户出入金可能导致阶跃">权益回撤</h2>
-            <span id="drawdown-period" class="text-xs text-[#526a73] whitespace-nowrap">最近 7 天</span>
+            <h2 class="text-sm font-semibold text-ink" title="按周期净值快照计算，账户出入金可能导致阶跃">权益回撤</h2>
+            <span id="drawdown-period" class="text-xs text-ink-muted whitespace-nowrap">最近 7 天</span>
           </div>
 
-          <div class="grid grid-cols-2 divide-x divide-[#e3ece9] mt-3.5 pt-3 border-t border-[#ebf1ef]">
+          <div class="grid grid-cols-2 divide-x divide-border-subtle mt-3.5 pt-3 border-t border-border-subtle">
             <div class="pr-3 sm:pr-4">
-              <div class="text-xs text-[#526a73]">区间最大回撤</div>
-              <div id="max-drawdown" class="font-display text-xl font-bold tabular-nums text-[#526a73] mt-1">—</div>
-              <div id="max-drawdown-pct" class="font-display text-xs font-medium tabular-nums text-[#526a73] mt-0.5">—</div>
+              <div class="text-xs text-ink-muted">区间最大回撤</div>
+              <div id="max-drawdown" class="font-display text-xl font-bold tabular-nums text-ink-muted mt-1">—</div>
+              <div id="max-drawdown-pct" class="font-display text-xs font-medium tabular-nums text-ink-muted mt-0.5">—</div>
             </div>
             <div class="pl-3 sm:pl-4">
-              <div class="text-xs text-[#526a73]">当前回撤</div>
-              <div id="current-drawdown-pct" class="font-display text-xl font-bold tabular-nums text-[#526a73] mt-1">—</div>
-              <div class="text-xs text-[#526a73] mt-0.5">含出入金口径</div>
+              <div class="text-xs text-ink-muted">当前回撤</div>
+              <div id="current-drawdown-pct" class="font-display text-xl font-bold tabular-nums text-ink-muted mt-1">—</div>
+              <div class="text-xs text-ink-muted mt-0.5">含出入金口径</div>
             </div>
           </div>
         </div>
 
         <!-- Execution Issues Section -->
         <div id="execution-issues-section" class="md:col-span-7 xl:col-span-12 flex-1 flex flex-col min-h-[190px] transition-colors">
-          <div id="execution-issues-header" class="px-4 sm:px-5 pt-4 sm:pt-5 pb-2.5 border-b border-[#ebf1ef] flex items-center justify-between gap-2 transition-colors">
-            <h2 class="text-sm font-semibold text-[#102128]">执行异常</h2>
-            <span id="execution-issue-count" class="text-xs tabular-nums px-2 py-0.5 rounded-full bg-[#eaf0ee] text-[#3f5760]">—</span>
+          <div id="execution-issues-header" class="px-4 sm:px-5 pt-4 sm:pt-5 pb-2.5 border-b border-border-subtle flex items-center justify-between gap-2 transition-colors">
+            <h2 class="text-sm font-semibold text-ink">执行异常</h2>
+            <span id="execution-issue-count" class="text-xs tabular-nums px-2 py-0.5 rounded-full bg-surface-subtle text-ink-secondary">—</span>
           </div>
-          <div id="execution-issues" tabindex="0" role="region" aria-label="执行异常记录列表" class="flex-1 px-4 sm:px-5 pb-3 divide-y divide-[#eaf0ee] max-h-56 md:max-h-48 xl:max-h-60 overflow-y-auto ledger-scroll">
-            <div class="text-xs text-[#526a73] py-6 text-center">等待执行数据</div>
+          <div id="execution-issues" tabindex="0" role="region" aria-label="执行异常记录列表" class="flex-1 px-4 sm:px-5 pb-3 divide-y divide-border-subtle max-h-56 md:max-h-48 xl:max-h-60 overflow-y-auto ledger-scroll">
+            <div class="text-xs text-ink-muted py-6 text-center">等待执行数据</div>
           </div>
-          <div id="execution-issues-hint" class="hidden py-1.5 text-center text-xs text-[#135d73] font-medium border-t border-[#ebf1ef]">向下滚动查看更多异常 ↓</div>
+          <div id="execution-issues-hint" class="hidden py-1.5 text-center text-xs text-accent font-medium border-t border-border-subtle">向下滚动查看更多异常 ↓</div>
         </div>
       </aside>
     </div>
@@ -247,8 +247,8 @@
       <!-- Unified Tier Ladder & Notional Exposure Ballast -->
       <section class="md:col-span-2 xl:col-span-5 ledger-plane p-4 sm:p-5 flex flex-col">
         <div class="flex items-center justify-between gap-2 mb-3">
-          <h2 class="text-sm font-semibold text-[#102128]">标的层级与名义敞口</h2>
-          <div class="flex items-center gap-1.5 text-xs tabular-nums text-[#526a73]">
+          <h2 class="text-sm font-semibold text-ink">标的层级与名义敞口</h2>
+          <div class="flex items-center gap-1.5 text-xs tabular-nums text-ink-muted">
             <span id="tier-total-badge">— 个标的</span>
             <span aria-hidden="true">·</span>
             <span id="exposure-priced-count">—</span>
@@ -256,74 +256,74 @@
         </div>
 
         <!-- Segmented Tier Proportion Bar -->
-        <div class="w-full h-2.5 rounded-sm bg-[#eaf0ee] overflow-hidden flex mb-4 border border-[#d4dfdc]" id="tier-ratio-bar">
-          <div id="bar-t1" style="width: 0%;" class="h-full bg-[#1a7692] border-r border-white/70" title="T1 基础底仓"></div>
-          <div id="bar-t2" style="width: 0%;" class="h-full bg-[#b86c0e] border-r border-white/70" title="T2 补仓阶段"></div>
-          <div id="bar-t21" style="width: 0%;" class="h-full bg-[#0a7052] border-r border-white/70" title="T2.1 半仓恢复"></div>
-          <div id="bar-t3" style="width: 0%;" class="h-full bg-[#cc3b3b] border-r border-white/70" title="T3 深度阶段"></div>
-          <div id="bar-t31" style="width: 0%;" class="h-full bg-[#7250ad]" title="T3 阶梯减仓 (T3.1 / T3.2)"></div>
+        <div class="w-full h-2.5 rounded-sm bg-surface-subtle overflow-hidden flex mb-4 border border-border" id="tier-ratio-bar">
+          <div id="bar-t1" style="width: 0%;" class="h-full bg-tier-t1-bar border-r border-white/70" title="T1 基础底仓"></div>
+          <div id="bar-t2" style="width: 0%;" class="h-full bg-tier-t2-bar border-r border-white/70" title="T2 补仓阶段"></div>
+          <div id="bar-t21" style="width: 0%;" class="h-full bg-gain border-r border-white/70" title="T2.1 半仓恢复"></div>
+          <div id="bar-t3" style="width: 0%;" class="h-full bg-tier-t3-bar border-r border-white/70" title="T3 深度阶段"></div>
+          <div id="bar-t31" style="width: 0%;" class="h-full bg-tier-t31-bar" title="T3 阶梯减仓 (T3.1 / T3.2)"></div>
         </div>
 
         <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <!-- Symbol Counts per Tier (3 main tiers + inline sub-stage legend, aligned with exposure column) -->
           <div id="tier-distribution-list" class="flex flex-col justify-between gap-3 min-h-[168px] text-xs py-1">
-            <div class="flex-1 flex flex-col justify-between divide-y divide-[#ebf1ef]">
+            <div class="flex-1 flex flex-col justify-between divide-y divide-border-subtle">
               <div class="flex-1 flex items-center py-1">
-                <button type="button" data-filter-tier="T1" aria-label="在持仓工作台中筛选 T1 基础底仓标的" title="点击筛选 T1 基础底仓" class="tier-filter-trigger w-full flex items-center justify-between gap-2 rounded px-1.5 -mx-1.5 py-1.5 text-left hover:bg-[#f2f7f5] transition-colors">
-                  <span class="flex items-center gap-2 text-[#102128]">
-                    <span class="w-2 h-2 rounded-full bg-[#1a7692] shrink-0" aria-hidden="true"></span>
+                <button type="button" data-filter-tier="T1" aria-label="在持仓工作台中筛选 T1 基础底仓标的" title="点击筛选 T1 基础底仓" class="tier-filter-trigger w-full flex items-center justify-between gap-2 rounded px-1.5 -mx-1.5 py-1.5 text-left hover:bg-surface-hover transition-colors">
+                  <span class="flex items-center gap-2 text-ink">
+                    <span class="w-2 h-2 rounded-full bg-tier-t1-bar shrink-0" aria-hidden="true"></span>
                     <span class="tier-row-label">T1 基础底仓</span>
                   </span>
-                  <span class="font-display font-semibold tabular-nums text-[#102128] whitespace-nowrap" id="tier-cnt-t1">—</span>
+                  <span class="font-display font-semibold tabular-nums text-ink whitespace-nowrap" id="tier-cnt-t1">—</span>
                 </button>
               </div>
               <div class="flex-1 flex items-center py-1">
-                <button type="button" data-filter-tier="T2" aria-label="在持仓工作台中筛选 T2 补仓阶段标的" title="点击筛选 T2 补仓阶段" class="tier-filter-trigger w-full rounded px-1.5 -mx-1.5 py-1.5 text-left hover:bg-[#f2f7f5] transition-colors">
+                <button type="button" data-filter-tier="T2" aria-label="在持仓工作台中筛选 T2 补仓阶段标的" title="点击筛选 T2 补仓阶段" class="tier-filter-trigger w-full rounded px-1.5 -mx-1.5 py-1.5 text-left hover:bg-surface-hover transition-colors">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="flex items-center gap-2 text-[#102128]">
-                      <span class="w-2 h-2 rounded-full bg-[#b86c0e] shrink-0" aria-hidden="true"></span>
+                    <span class="flex items-center gap-2 text-ink">
+                      <span class="w-2 h-2 rounded-full bg-tier-t2-bar shrink-0" aria-hidden="true"></span>
                       <span class="tier-row-label">T2 补仓阶段</span>
                     </span>
-                    <span class="font-display font-semibold tabular-nums text-[#102128] whitespace-nowrap" id="tier-cnt-t2">—</span>
+                    <span class="font-display font-semibold tabular-nums text-ink whitespace-nowrap" id="tier-cnt-t2">—</span>
                   </div>
-                  <div id="tier-sub-t2" class="text-xs text-[#526a73] tabular-nums pl-4 mt-1 flex items-center flex-wrap gap-x-1.5">—</div>
+                  <div id="tier-sub-t2" class="text-xs text-ink-muted tabular-nums pl-4 mt-1 flex items-center flex-wrap gap-x-1.5">—</div>
                 </button>
               </div>
               <div class="flex-1 flex items-center py-1">
-                <button type="button" data-filter-tier="T3" aria-label="在持仓工作台中筛选 T3 深度阶段标的" title="点击筛选 T3 深度阶段" class="tier-filter-trigger w-full rounded px-1.5 -mx-1.5 py-1.5 text-left hover:bg-[#f2f7f5] transition-colors">
+                <button type="button" data-filter-tier="T3" aria-label="在持仓工作台中筛选 T3 深度阶段标的" title="点击筛选 T3 深度阶段" class="tier-filter-trigger w-full rounded px-1.5 -mx-1.5 py-1.5 text-left hover:bg-surface-hover transition-colors">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="flex items-center gap-2 text-[#102128]">
-                      <span class="w-2 h-2 rounded-full bg-[#cc3b3b] shrink-0" aria-hidden="true"></span>
+                    <span class="flex items-center gap-2 text-ink">
+                      <span class="w-2 h-2 rounded-full bg-tier-t3-bar shrink-0" aria-hidden="true"></span>
                       <span class="tier-row-label">T3 深度阶段</span>
                     </span>
-                    <span class="font-display font-semibold tabular-nums text-[#102128] whitespace-nowrap" id="tier-cnt-t3">—</span>
+                    <span class="font-display font-semibold tabular-nums text-ink whitespace-nowrap" id="tier-cnt-t3">—</span>
                   </div>
-                  <div id="tier-sub-t3" class="text-xs text-[#526a73] tabular-nums pl-4 mt-1 flex items-center flex-wrap gap-x-1.5">—</div>
+                  <div id="tier-sub-t3" class="text-xs text-ink-muted tabular-nums pl-4 mt-1 flex items-center flex-wrap gap-x-1.5">—</div>
                 </button>
               </div>
             </div>
-            <div class="border-t border-[#e3ece9] pt-2 text-xs">
-              <button type="button" data-filter-tier="REDUCING" aria-label="在持仓工作台中筛选分批减仓中标的" title="点击筛选分批减仓中标的" class="tier-filter-trigger w-full flex items-center justify-between gap-2 rounded px-1.5 -mx-1.5 py-0.5 text-left hover:bg-[#f2f7f5] transition-colors">
-                <span class="text-[#526a73] tier-row-label">分批减仓中</span>
-                <span id="tier-cnt-reducing" class="font-display tabular-nums font-bold text-[#102128]">—</span>
+            <div class="border-t border-border-subtle pt-2 text-xs">
+              <button type="button" data-filter-tier="REDUCING" aria-label="在持仓工作台中筛选分批减仓中标的" title="点击筛选分批减仓中标的" class="tier-filter-trigger w-full flex items-center justify-between gap-2 rounded px-1.5 -mx-1.5 py-0.5 text-left hover:bg-surface-hover transition-colors">
+                <span class="text-ink-muted tier-row-label">分批减仓中</span>
+                <span id="tier-cnt-reducing" class="font-display tabular-nums font-bold text-ink">—</span>
               </button>
             </div>
           </div>
 
           <!-- Valued Notional Exposure per Tier (distributed to match height cleanly) -->
-          <div id="tier-exposure-list" class="flex flex-col justify-between gap-3 min-h-[168px] text-xs sm:border-l sm:border-[#e3ece9] sm:pl-4 py-1">
-            <div class="text-[#526a73] py-4">等待持仓数据</div>
+          <div id="tier-exposure-list" class="flex flex-col justify-between gap-3 min-h-[168px] text-xs sm:border-l sm:border-border-subtle sm:pl-4 py-1">
+            <div class="text-ink-muted py-4">等待持仓数据</div>
           </div>
         </div>
 
-        <div class="mt-3 pt-2.5 border-t border-[#eaf0ee] flex items-center justify-between gap-2 text-xs">
-          <span class="text-[#526a73]">注销价 / T3 出清</span>
-          <button type="button" popovertarget="writeoff-rule-popover" class="min-h-7 px-2.5 py-0.5 rounded border border-[#d4dfdc] bg-[#f7faf9] text-xs font-medium text-[#135d73] hover:bg-[#eaf0ee] transition-colors">
+        <div class="mt-3 pt-2.5 border-t border-border-subtle flex items-center justify-between gap-2 text-xs">
+          <span class="text-ink-muted">注销价 / T3 出清</span>
+          <button type="button" popovertarget="writeoff-rule-popover" class="min-h-7 px-2.5 py-0.5 rounded border border-border bg-surface-muted text-xs font-medium text-accent hover:bg-surface-subtle transition-colors">
             触发规则
           </button>
           <div id="writeoff-rule-popover" popover="auto" class="ledger-popover">
-            <p class="font-semibold text-[#102128] mb-1">注销价（T3 出清）规则</p>
-            <p class="text-[#3f5760] tabular-nums">当巡检价格 ≤ 5 USDT ÷ T3 初始数量时，触发全平并进入待全平确认；全部平掉且标的仍具备资格时重开 T1 周期。</p>
+            <p class="font-semibold text-ink mb-1">注销价（T3 出清）规则</p>
+            <p class="text-ink-secondary tabular-nums">当巡检价格 ≤ 5 USDT ÷ T3 初始数量时，触发全平并进入待全平确认；全部平掉且标的仍具备资格时重开 T1 周期。</p>
           </div>
         </div>
       </section>
@@ -331,12 +331,12 @@
       <!-- Top Losing Positions -->
       <section class="xl:col-span-4 ledger-plane p-4 sm:p-5 flex flex-col">
         <div class="flex items-center justify-between gap-2 mb-3">
-          <h2 class="text-sm font-semibold text-[#102128]">浮亏焦点 Top 6</h2>
-          <span id="losers-count" class="text-xs tabular-nums text-[#526a73]">—</span>
+          <h2 class="text-sm font-semibold text-ink">浮亏焦点 Top 6</h2>
+          <span id="losers-count" class="text-xs tabular-nums text-ink-muted">—</span>
         </div>
         <div tabindex="0" role="region" aria-label="浮亏持仓列表" class="overflow-x-auto ledger-scroll flex-1 min-h-[180px]">
           <table class="w-full text-xs">
-            <thead class="text-xs text-[#526a73] border-b border-[#d4dfdc]">
+            <thead class="text-xs text-ink-muted border-b border-border">
               <tr>
                 <th scope="col" class="text-left font-semibold py-2 pr-1.5 sm:pr-2 whitespace-nowrap">标的</th>
                 <th scope="col" class="text-left font-semibold py-2 px-1.5 sm:px-2 whitespace-nowrap">层级</th>
@@ -344,8 +344,8 @@
                 <th scope="col" class="text-right font-semibold py-2 pl-1.5 sm:pl-2 whitespace-nowrap">采样</th>
               </tr>
             </thead>
-            <tbody id="losers-list" class="divide-y divide-[#eaf0ee]">
-              <tr><td colspan="4" class="py-8 text-center text-[#526a73]">等待持仓数据</td></tr>
+            <tbody id="losers-list" class="divide-y divide-border-subtle">
+              <tr><td colspan="4" class="py-8 text-center text-ink-muted">等待持仓数据</td></tr>
             </tbody>
           </table>
         </div>
@@ -355,18 +355,18 @@
       <section class="xl:col-span-3 ledger-plane p-4 sm:p-5 flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-[#102128]">近 7 日交易成本</h2>
-            <span id="weekly-fill-count" class="text-xs tabular-nums text-[#526a73]">—</span>
+            <h2 class="text-sm font-semibold text-ink">近 7 日交易成本</h2>
+            <span id="weekly-fill-count" class="text-xs tabular-nums text-ink-muted">—</span>
           </div>
-          <div class="mt-2.5 pb-3 border-b border-[#eaf0ee] flex items-baseline justify-between gap-2">
-            <span class="text-xs text-[#526a73]">USDT 手续费</span>
-            <span id="weekly-commission" class="font-display text-xl font-bold tabular-nums text-[#102128]">—</span>
+          <div class="mt-2.5 pb-3 border-b border-border-subtle flex items-baseline justify-between gap-2">
+            <span class="text-xs text-ink-muted">USDT 手续费</span>
+            <span id="weekly-commission" class="font-display text-xl font-bold tabular-nums text-ink">—</span>
           </div>
           <div id="cost-days" class="space-y-2 mt-3 min-h-[152px]">
-            <div class="text-xs text-[#526a73]">等待成交数据</div>
+            <div class="text-xs text-ink-muted">等待成交数据</div>
           </div>
         </div>
-        <p id="other-fees-note" class="hidden text-xs text-[#985506] border-t border-[#ebcc94] pt-2.5 mt-3"></p>
+        <p id="other-fees-note" class="hidden text-xs text-warn border-t border-warn-border pt-2.5 mt-3"></p>
       </section>
     </div>
 
@@ -374,7 +374,7 @@
     <section id="workbench-section" class="ledger-plane min-w-0 w-full overflow-hidden scroll-mt-20" aria-label="交易明细工作台">
       <h2 class="sr-only">交易明细工作台</h2>
       <!-- Workbench Navigation Bar -->
-      <div class="px-4 sm:px-5 border-b border-[#d4dfdc] bg-[#f7faf9] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+      <div class="px-4 sm:px-5 border-b border-border bg-surface-muted flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div class="ledger-tablist" role="tablist" aria-label="交易详情视图切换">
           <button type="button" role="tab" id="tab-positions" data-view="positions" aria-controls="view-positions" aria-selected="true" tabindex="0" class="ledger-tab">
             托管持仓
@@ -412,13 +412,13 @@
 
           <search class="relative flex-1 sm:flex-none min-w-[168px]">
             <label for="symbol-search" class="sr-only">搜索交易标的</label>
-            <svg class="w-3.5 h-3.5 text-[#526a73] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="8"/>
               <path d="m21 21-4.3-4.3"/>
             </svg>
             <input type="search" id="symbol-search" placeholder="搜索标的 (如 BTC)" autocomplete="off" spellcheck="false" enterkeyhint="search" class="ledger-search pl-8 pr-8 py-1.5 w-full sm:w-48">
             <kbd id="search-shortcut-hint" aria-hidden="true" class="kbd-hint hidden sm:inline-flex">/</kbd>
-            <button id="btn-clear-search" type="button" aria-label="清空标的搜索" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 min-h-6 min-w-6 inline-flex items-center justify-center rounded text-[#526a73] hover:text-[#102128] hover:bg-[#eaf0ee]">
+            <button id="btn-clear-search" type="button" aria-label="清空标的搜索" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 min-h-6 min-w-6 inline-flex items-center justify-center rounded text-ink-muted hover:text-ink hover:bg-surface-subtle">
               <svg class="w-3.5 h-3.5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M18 6 6 18"/>
                 <path d="m6 6 12 12"/>
@@ -429,9 +429,9 @@
       </div>
 
       <!-- Active Filter Indicator Bar -->
-      <div id="active-filter-banner" class="hidden px-4 sm:px-5 py-1.5 bg-[#e6f2f5] border-b border-[#c5dfe6] flex items-center justify-between gap-2 text-xs text-[#135d73]">
+      <div id="active-filter-banner" class="hidden px-4 sm:px-5 py-1.5 bg-accent-soft border-b border-accent-border flex items-center justify-between gap-2 text-xs text-accent">
         <span id="active-filter-text" class="font-medium tabular-nums truncate"></span>
-        <button id="btn-clear-filters" type="button" class="shrink-0 min-h-6 px-2 py-0.5 rounded bg-white border border-[#aed2dd] text-xs font-semibold text-[#135d73] hover:bg-[#f2f7f5] transition-colors">
+        <button id="btn-clear-filters" type="button" class="shrink-0 min-h-6 px-2 py-0.5 rounded bg-white border border-tier-t1-border text-xs font-semibold text-accent hover:bg-surface-hover transition-colors">
           清除全部筛选
         </button>
       </div>
@@ -524,7 +524,7 @@
               </thead>
               <tbody id="position-table-body" class="tabular-nums">
                 <tr>
-                  <td colspan="10" class="py-12 text-center text-[#526a73] font-sans">正在同步本地持仓数据...</td>
+                  <td colspan="10" class="py-12 text-center text-ink-muted font-sans">正在同步本地持仓数据...</td>
                 </tr>
               </tbody>
             </table>
@@ -537,21 +537,21 @@
         <div class="p-4 sm:p-5">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6">
             <section aria-labelledby="buy-fills-heading">
-              <div class="flex items-center justify-between gap-3 pb-2.5 border-b border-[#d4dfdc]">
-                <h3 id="buy-fills-heading" class="text-sm font-semibold text-[#135d73]">多头买入 / 补仓明细</h3>
-                <span id="buy-fills-count" class="text-xs tabular-nums text-[#526a73]">0 笔</span>
+              <div class="flex items-center justify-between gap-3 pb-2.5 border-b border-border">
+                <h3 id="buy-fills-heading" class="text-sm font-semibold text-accent">多头买入 / 补仓明细</h3>
+                <span id="buy-fills-count" class="text-xs tabular-nums text-ink-muted">0 笔</span>
               </div>
-              <div id="buy-fills-list" class="divide-y divide-[#eaf0ee]">
-                <div class="text-[#526a73] text-xs py-6 text-center">正在拉取买入成交...</div>
+              <div id="buy-fills-list" class="divide-y divide-border-subtle">
+                <div class="text-ink-muted text-xs py-6 text-center">正在拉取买入成交...</div>
               </div>
             </section>
             <section aria-labelledby="sell-fills-heading">
-              <div class="flex items-center justify-between gap-3 pb-2.5 border-b border-[#d4dfdc]">
-                <h3 id="sell-fills-heading" class="text-sm font-semibold text-[#bd2b2b]">平仓 / 止盈卖出明细</h3>
-                <span id="sell-fills-count" class="text-xs tabular-nums text-[#526a73]">0 笔</span>
+              <div class="flex items-center justify-between gap-3 pb-2.5 border-b border-border">
+                <h3 id="sell-fills-heading" class="text-sm font-semibold text-loss">平仓 / 止盈卖出明细</h3>
+                <span id="sell-fills-count" class="text-xs tabular-nums text-ink-muted">0 笔</span>
               </div>
-              <div id="sell-fills-list" class="divide-y divide-[#eaf0ee]">
-                <div class="text-[#526a73] text-xs py-6 text-center">正在拉取卖出成交...</div>
+              <div id="sell-fills-list" class="divide-y divide-border-subtle">
+                <div class="text-ink-muted text-xs py-6 text-center">正在拉取卖出成交...</div>
               </div>
             </section>
           </div>
@@ -561,21 +561,21 @@
       <!-- Tab Panel 3: Symbol Realized Ranking -->
       <div id="view-ranking" role="tabpanel" aria-labelledby="tab-ranking" hidden="until-found">
         <div class="p-4 sm:p-5">
-          <p id="ranking-subtitle" class="text-xs text-[#526a73] mb-3">Top 10 已实现毛盈亏（未扣手续费与资金费）</p>
+          <p id="ranking-subtitle" class="text-xs text-ink-muted mb-3">Top 10 已实现毛盈亏（未扣手续费与资金费）</p>
           <div id="ranking-container" class="grid grid-cols-1 lg:grid-cols-2 gap-x-8 w-full">
-            <div class="col-span-full text-[#526a73] text-xs py-8 text-center">正在计算收益排行...</div>
+            <div class="col-span-full text-ink-muted text-xs py-8 text-center">正在计算收益排行...</div>
           </div>
         </div>
       </div>
 
       <!-- Workbench Footer -->
-      <div id="position-footer" class="py-2.5 px-4 sm:px-5 bg-[#f7faf9] border-t border-[#d4dfdc] flex flex-wrap items-center justify-between gap-2 text-xs text-[#526a73]">
+      <div id="position-footer" class="py-2.5 px-4 sm:px-5 bg-surface-muted border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <div id="position-summary-text" class="tabular-nums">等待同步...</div>
-        <span id="table-scroll-hint" class="hidden text-[#135d73] font-medium">左右滑动查看盈亏列 →</span>
+        <span id="table-scroll-hint" class="hidden text-accent font-medium">左右滑动查看盈亏列 →</span>
       </div>
     </section>
   </main>
 
-  <script type="module" src="js/app.js?v=20261202-2"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
