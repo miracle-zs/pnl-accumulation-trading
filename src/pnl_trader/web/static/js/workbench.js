@@ -24,7 +24,7 @@ import {
   isReducingPosition,
   buildTierBadgeNode,
   buildSymbolLocateButton,
-} from './state.js?v=20261202-1';
+} from './state.js?v=20261202-2';
 
 export const POSITIONS_COL_COUNT = 10;
 
@@ -88,10 +88,19 @@ function computePositionMetrics(p) {
     ? ((scanPrice - riskTriggerPrice) / scanPrice) * 100
     : null;
 
+  const riskLevel = riskDistancePct === null
+    ? 'normal'
+    : riskDistancePct <= 0
+      ? 'triggered'
+      : riskDistancePct <= 12
+        ? 'near'
+        : 'normal';
+
   return {
     pnl_pct: pnlPct,
     tp_distance_pct: tpDistancePct,
     risk_distance_pct: riskDistancePct,
+    risk_level: riskLevel,
   };
 }
 
@@ -202,10 +211,24 @@ function buildDistanceBar(ratio, fillColor) {
   const track = createNode('div', 'viz-bar-track w-16 ml-auto h-[3px] rounded-sm bg-[#eaf0ee] overflow-hidden mt-1');
   track.setAttribute('aria-hidden', 'true');
   const fill = createNode('div', 'viz-bar-fill h-full rounded-sm');
-  fill.style.width = `${Math.max(4, Math.min(100, ratio * 100)).toFixed(1)}%`;
+  fill.style.transform = `scaleX(${Math.max(0.04, Math.min(1, ratio)).toFixed(4)})`;
   fill.style.backgroundColor = fillColor;
   track.append(fill);
   return track;
+}
+
+function buildRiskStatusNote(noteText, { triggered, near, dotColor, chipVariant }) {
+  if (!triggered && !near) {
+    return createNode('div', 'text-xs leading-tight mt-0.5 text-[#526a73]', noteText);
+  }
+  const wrap = createNode('div', 'mt-1 flex justify-end');
+  const chip = createNode('span', `risk-chip ${chipVariant}`);
+  const dot = createNode('span', 'w-1.5 h-1.5 rounded-full shrink-0');
+  dot.style.backgroundColor = dotColor;
+  dot.setAttribute('aria-hidden', 'true');
+  chip.append(dot, document.createTextNode(noteText));
+  wrap.append(chip);
+  return wrap;
 }
 
 function buildTakeProfitCell(p, metrics) {
@@ -252,8 +275,14 @@ function buildRiskTriggerCell(p) {
       const triggered = distPct >= 0;
       const near = !triggered && distPct >= -12;
       const note = triggered ? '已触及出清' : `距出清 ${formatSignedPercent(distPct, 1)}`;
-      const tone = triggered ? 'text-[#bd2b2b] font-semibold' : near ? 'text-[#5c3d91] font-semibold' : 'text-[#526a73]';
-      cell.append(createNode('div', `text-xs leading-tight mt-0.5 ${tone}`, note));
+      cell.append(
+        buildRiskStatusNote(note, {
+          triggered,
+          near,
+          dotColor: triggered ? '#bd2b2b' : '#5c3d91',
+          chipVariant: triggered ? 'risk-chip-triggered' : 'risk-chip-plum',
+        }),
+      );
 
       const proximity = triggered ? 1 : Math.max(0, Math.min(1, 1 - Math.abs(distPct) / 60));
       cell.append(buildDistanceBar(proximity, triggered ? '#bd2b2b' : '#7250ad'));
@@ -272,8 +301,14 @@ function buildRiskTriggerCell(p) {
       const triggered = distPct >= 0;
       const near = !triggered && distPct >= -12;
       const note = triggered ? '已触及补仓' : `距补仓 ${formatSignedPercent(distPct, 1)}`;
-      const tone = triggered ? 'text-[#bd2b2b] font-semibold' : near ? 'text-[#985506] font-semibold' : 'text-[#526a73]';
-      cell.append(createNode('div', `text-xs leading-tight mt-0.5 ${tone}`, note));
+      cell.append(
+        buildRiskStatusNote(note, {
+          triggered,
+          near,
+          dotColor: triggered ? '#bd2b2b' : '#985506',
+          chipVariant: triggered ? 'risk-chip-triggered' : 'risk-chip-near',
+        }),
+      );
 
       const proximity = triggered ? 1 : Math.max(0, Math.min(1, 1 - Math.abs(distPct) / 50));
       cell.append(buildDistanceBar(proximity, triggered ? '#bd2b2b' : '#b86c0e'));
@@ -545,6 +580,8 @@ function populatePositionRow(row, p) {
   row.dataset.pnl_pct = metrics.pnl_pct === null ? '' : String(metrics.pnl_pct);
 
   const rowClasses = [];
+  if (metrics.risk_level === 'triggered') rowClasses.push('row-risk-triggered');
+  else if (metrics.risk_level === 'near') rowClasses.push('row-risk-near');
   if (state.highlightedSymbol === p.symbol) rowClasses.push('row-locate-highlight');
   if (isExpanded) rowClasses.push('row-is-expanded');
   row.className = rowClasses.join(' ');

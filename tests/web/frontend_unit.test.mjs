@@ -252,11 +252,12 @@ function createFakeDomFromHtml(htmlText) {
     'error-banner-message', 'error-banner-meta', 'btn-retry-sync', 'equity-change-badge',
     'kpi-equity', 'kpi-available', 'kpi-fill-count', 'kpi-realized-cash', 'kpi-realized-note',
     'kpi-today-pnl', 'kpi-today-note', 'kpi-active-symbols', 'kpi-unrealized-pnl',
-    'kpi-position-status', 'kpi-actual-leverage', 'kpi-notional', 'kpi-margin-cushion',
+    'kpi-position-status', 'kpi-notional-cell', 'kpi-actual-leverage', 'kpi-notional', 'kpi-margin-cushion',
     'equity-snapshot-status', 'canvas-container', 'equity-canvas', 'chart-empty-overlay',
     'chart-sr-status', 'chart-tooltip', 'tooltip-time', 'tooltip-indicator', 'tooltip-val',
     'tooltip-delta', 'chart-axis-footer', 'chart-start-time', 'chart-latest-time', 'drawdown-period',
-    'max-drawdown', 'max-drawdown-pct', 'current-drawdown-pct', 'execution-issue-count',
+    'max-drawdown', 'max-drawdown-pct', 'current-drawdown-pct', 'execution-issues-section',
+    'execution-issues-header', 'execution-issue-count',
     'execution-issues', 'execution-issues-hint', 'tier-total-badge', 'exposure-priced-count',
     'bar-t1', 'bar-t2', 'bar-t21', 'bar-t3', 'bar-t31',
     'tier-cnt-t1', 'tier-cnt-t2', 'tier-cnt-t3', 'tier-sub-t2', 'tier-sub-t3', 'tier-cnt-reducing',
@@ -767,4 +768,104 @@ test('risk/TP/pnl_pct sorting, inline row detail expansion, fills locate buttons
   assert.equal(renderers.state.currentTierFilter, 'ALL'); // invalid URL value rejected
   assert.equal(renderers.state.currentSortKey, 'risk_distance_pct');
   assert.equal(renderers.state.currentSortDirection, 'asc');
+});
+
+test('high-risk visual states elevate margin alerts, critical issues, near/triggered rows, and GPU scaleX bars', () => {
+  renderers.state.ledgerAvailable = true;
+  renderers.state.currentTierFilter = 'ALL';
+  renderers.state.currentPnlFilter = 'ALL';
+  renderers.state.searchQuery = '';
+  renderers.state.expandedSymbols.clear();
+
+  // Margin cushion < 25% activates alert tint & risk chip
+  renderers.renderEquitySummary({
+    period: '7d',
+    points: [{ captured_at_ms: 1700000000000, equity: 1000 }],
+    latest: {
+      captured_at_ms: 1700000000000,
+      is_current_slot: true,
+      equity: 1000,
+      available_balance: 200,
+      position_notional: 4000,
+      unrealized_pnl: -120,
+      leverage: 4,
+    },
+    change: -100,
+    change_pct: -10,
+  });
+  assert.ok(document.getElementById('kpi-notional-cell').classList.contains('bg-[#fef7f7]'));
+  assert.ok(document.getElementById('kpi-margin-cushion').classList.contains('risk-chip-triggered'));
+
+  // Healthy margin >= 45% stays calm
+  renderers.renderEquitySummary({
+    period: '7d',
+    points: [{ captured_at_ms: 1700000000000, equity: 1000 }],
+    latest: {
+      captured_at_ms: 1700000000000,
+      is_current_slot: true,
+      equity: 1000,
+      available_balance: 600,
+      position_notional: 1000,
+      unrealized_pnl: 20,
+      leverage: 1,
+    },
+    change: 20,
+    change_pct: 2,
+  });
+  assert.ok(!document.getElementById('kpi-notional-cell').classList.contains('bg-[#fef7f7]'));
+  assert.ok(!document.getElementById('kpi-margin-cushion').classList.contains('risk-chip-triggered'));
+
+  // Critical execution issue elevates header tint
+  renderers.renderExecutionIssues([
+    { symbol: 'DOGEUSDT', category: 'ORDER_REJECTED', detail: 'rejected', occurred_at_ms: 2000 },
+  ]);
+  assert.equal(renderers.countCriticalExecutionIssues([{ category: 'ORDER_REJECTED' }, { category: 'PRICE_MISSING' }]), 1);
+  assert.ok(document.getElementById('execution-issues-header').classList.contains('bg-[#fef5f5]'));
+
+  // Triggered & near risk rows receive tonal row classes
+  renderers.state.currentSortKey = 'symbol';
+  renderers.state.currentSortDirection = 'asc';
+  renderers.state.allPositions = [
+    {
+      symbol: 'AAAUSDT',
+      tier: 2,
+      lifecycle: 'OPEN',
+      tier_label: 'Tier 2',
+      completed_batches: 0,
+      avg_entry_price: 100,
+      tier_anchor_price: 100,
+      scan_price: 49,
+      tp_price: 110,
+      dca_price: 50,
+      writeoff_price: null,
+      qty: 1,
+      entry_notional: 100,
+      estimated_unrealized_pnl: -51,
+    },
+    {
+      symbol: 'BBBUSDT',
+      tier: 2,
+      lifecycle: 'OPEN',
+      tier_label: 'Tier 2',
+      completed_batches: 0,
+      avg_entry_price: 100,
+      tier_anchor_price: 100,
+      scan_price: 54,
+      tp_price: 110,
+      dca_price: 50,
+      writeoff_price: null,
+      qty: 1,
+      entry_notional: 100,
+      estimated_unrealized_pnl: -46,
+    },
+  ];
+  renderers.renderPositions();
+  const tbody = document.getElementById('position-table-body');
+  assert.ok(tbody.rows[0].classList.contains('row-risk-triggered'));
+  assert.ok(tbody.rows[1].classList.contains('row-risk-near'));
+
+  // Exposure and cost bars use GPU-composited scaleX transform
+  renderers.renderTierExposure({ t1: 500, t2: 300, t3: 200, total: 1000, priced_positions: 3, total_positions: 3 });
+  const expFill = document.getElementById('tier-exposure-list').querySelector('.viz-bar-fill');
+  assert.match(expFill.style.transform, /^scaleX\(/);
 });

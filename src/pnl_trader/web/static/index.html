@@ -8,14 +8,14 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='4' fill='%230e2a33'/%3E%3Cpath d='M4 16.5L9 11.5l3.5 3L20 7' stroke='%2334d399' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M15.5 7H20v4.5' stroke='%2334d399' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/barlow-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/barlow-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="tailwind.css?v=20261202-1">
-  <link rel="modulepreload" href="js/app.js?v=20261202-1">
-  <link rel="modulepreload" href="js/api.js?v=20261202-1">
-  <link rel="modulepreload" href="js/chart.js?v=20261202-1">
-  <link rel="modulepreload" href="js/renderers.js?v=20261202-1">
-  <link rel="modulepreload" href="js/state.js?v=20261202-1">
-  <link rel="modulepreload" href="js/panels.js?v=20261202-1">
-  <link rel="modulepreload" href="js/workbench.js?v=20261202-1">
+  <link rel="stylesheet" href="tailwind.css?v=20261202-2">
+  <link rel="modulepreload" href="js/app.js?v=20261202-2">
+  <link rel="modulepreload" href="js/api.js?v=20261202-2">
+  <link rel="modulepreload" href="js/chart.js?v=20261202-2">
+  <link rel="modulepreload" href="js/renderers.js?v=20261202-2">
+  <link rel="modulepreload" href="js/state.js?v=20261202-2">
+  <link rel="modulepreload" href="js/panels.js?v=20261202-2">
+  <link rel="modulepreload" href="js/workbench.js?v=20261202-2">
 </head>
 <body class="min-h-screen flex flex-col">
   <a href="#main-content" class="skip-link">跳至主要内容</a>
@@ -42,7 +42,7 @@
               </span>
             </div>
             <p class="text-xs text-[#9eb9c0] leading-tight mt-0.5 flex items-center gap-1.5 flex-wrap">
-              <span class="hidden sm:inline">币安 USDT 永续合约 · 15 分钟周期巡检</span>
+              <span class="hidden lg:inline">币安 USDT 永续</span>
               <span id="last-sync-label" class="tabular-nums empty:hidden"></span>
             </p>
           </div>
@@ -52,7 +52,7 @@
       <!-- 15-Minute Slot Cadence Rail + Uptime + Refresh -->
       <div class="flex items-center gap-2 sm:gap-2.5 justify-between md:justify-end">
         <div class="shell-pill rounded px-2.5 sm:px-3 py-1.5 flex items-center gap-3 flex-1 md:flex-none">
-          <div class="flex flex-col gap-1 flex-1 md:min-w-[172px]">
+          <div class="flex flex-col gap-1 flex-1 md:min-w-[168px]">
             <div class="flex items-center justify-between gap-2 text-xs leading-none">
               <span class="text-[#9eb9c0] whitespace-nowrap">巡检 <span id="slot-window-label" class="font-mono tabular-nums text-[#d6e4e7]">--:--–--:--</span></span>
               <span class="text-[#9eb9c0] whitespace-nowrap">下轮 <span id="countdown" class="font-mono font-semibold text-[#34d399] tabular-nums">--:--</span></span>
@@ -68,7 +68,7 @@
           </div>
         </div>
 
-        <button id="btn-refresh" type="button" aria-busy="false" class="shell-btn rounded px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-medium inline-flex items-center gap-1.5 shrink-0">
+        <button id="btn-refresh" type="button" aria-busy="false" class="shell-btn min-h-[36px] rounded px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-medium inline-flex items-center gap-1.5 shrink-0">
           <svg id="refresh-icon" class="w-3.5 h-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
             <path d="M3 3v5h5"/>
@@ -82,7 +82,7 @@
   </header>
 
   <!-- Main Operational Workspace -->
-  <main id="main-content" tabindex="-1" class="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col gap-4 sm:gap-5 focus:outline-none">
+  <main id="main-content" tabindex="-1" class="flex-1 min-w-0 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col gap-4 sm:gap-5 focus:outline-none">
 
     <!-- Workspace Error / Stale-Data Banner (shown when API sync fails) -->
     <div id="dashboard-error-banner" role="alert" class="hidden rounded border border-[#f0b5b5] bg-[#fcecec] px-4 py-3 text-xs text-[#102128]">
@@ -110,7 +110,7 @@
         <!-- Metric 1: Total Equity -->
         <div class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5 border-b border-r lg:border-b-0 border-[#d4dfdc]">
           <div class="flex flex-wrap flex-col sm:flex-row sm:items-center sm:justify-between items-start gap-1 min-h-[1.5rem]">
-            <span class="text-xs font-medium text-[#3f5760]">账户总权益 (USDT)</span>
+            <span class="text-xs font-medium text-[#3f5760]">账户总权益</span>
             <span id="equity-change-badge" class="font-display tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded bg-[#eaf0ee] text-[#3f5760]">—</span>
           </div>
           <div id="kpi-equity" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-[#102128] min-w-0">—</div>
@@ -127,10 +127,10 @@
             <span id="kpi-fill-count" class="text-xs leading-5 tabular-nums text-[#526a73]">—</span>
           </div>
           <div id="kpi-realized-cash" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-[#102128] min-w-0">—</div>
-          <p id="kpi-realized-note" class="text-xs text-[#526a73] leading-snug">已扣手续费 · 未计资金费用</p>
+          <p id="kpi-realized-note" class="text-xs text-[#526a73] leading-snug">已扣手续费 · 未计资金费</p>
           <div class="mt-auto pt-2 border-t border-[#ebf1ef]">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="text-[#526a73]">今日已实现净盈亏</span>
+              <span class="text-[#526a73]">今日净盈亏</span>
               <span id="kpi-today-pnl" class="font-display font-semibold tabular-nums text-[#102128]">—</span>
             </div>
             <p id="kpi-today-note" class="hidden text-xs text-[#985506] mt-0.5 leading-snug"></p>
@@ -151,14 +151,14 @@
         </div>
 
         <!-- Metric 4: Position Notional & Leverage -->
-        <div class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5">
+        <div id="kpi-notional-cell" class="min-w-0 p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2.5 transition-colors">
           <div class="flex flex-wrap flex-col sm:flex-row sm:items-center sm:justify-between items-start gap-1 min-h-[1.5rem]">
             <span class="text-xs font-medium text-[#3f5760]">持仓名义总额</span>
             <span id="kpi-actual-leverage" class="font-display tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded bg-[#e7f3f6] text-[#135d73]">实际杠杆 —</span>
           </div>
           <div id="kpi-notional" class="font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight text-[#102128] min-w-0">—</div>
           <div class="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-[#ebf1ef]">
-            <span class="text-[#526a73]">可用保证金占比</span>
+            <span class="text-[#526a73]">可用保证金</span>
             <span id="kpi-margin-cushion" class="font-display font-semibold tabular-nums text-[#102128]">—</span>
           </div>
         </div>
@@ -182,7 +182,7 @@
           </div>
         </div>
 
-        <div class="relative w-full h-64 sm:h-72 lg:h-80 mt-2 touch-pan-y transition-opacity duration-150" id="canvas-container">
+        <div class="relative w-full h-64 sm:h-72 lg:h-80 mt-2 touch-pan-y select-none transition-opacity duration-150" id="canvas-container">
           <canvas id="equity-canvas" role="img" tabindex="0" aria-label="账户权益走势图，正在加载采样数据" class="w-full h-full block cursor-crosshair"></canvas>
           <div id="chart-empty-overlay" class="hidden absolute inset-0 flex items-center justify-center text-xs text-[#526a73] px-4 text-center pointer-events-none"></div>
           <div id="chart-sr-status" role="status" aria-live="polite" class="sr-only"></div>
@@ -199,47 +199,45 @@
           </div>
         </div>
 
-        <div id="chart-axis-footer" class="chart-axis-footer flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#526a73] pt-2 border-t border-[#eaf0ee] mt-1">
-          <time id="chart-start-time">—</time>
-          <span class="hidden sm:inline font-sans text-[#526a73]">方向键 / Home / End 逐点查看</span>
-          <time id="chart-latest-time">—</time>
+        <div id="chart-axis-footer" class="chart-axis-footer flex items-center justify-between gap-3 text-xs font-mono tabular-nums text-[#526a73] pt-2 border-t border-[#eaf0ee] mt-1">
+          <time id="chart-start-time" class="whitespace-nowrap">—</time>
+          <time id="chart-latest-time" class="whitespace-nowrap">—</time>
         </div>
       </section>
 
-      <!-- Consolidated Risk & Anomaly Triage Panel (flat hairline dividers, zero nested cards) -->
-      <aside class="xl:col-span-4 ledger-plane flex flex-col overflow-hidden" aria-label="回撤与执行风险">
+      <!-- Consolidated Risk & Anomaly Triage Panel (2-col on tablet md–lg, stacked on mobile & xl) -->
+      <aside class="xl:col-span-4 ledger-plane grid grid-cols-1 md:grid-cols-12 xl:flex xl:flex-col overflow-hidden" aria-label="回撤与执行风险">
         <!-- Drawdown Section -->
-        <div class="p-4 sm:p-5 border-b border-[#d4dfdc]">
+        <div class="md:col-span-5 xl:col-span-12 p-4 sm:p-5 border-b md:border-b-0 md:border-r xl:border-r-0 xl:border-b border-[#d4dfdc] flex flex-col">
           <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-[#102128]">权益回撤</h2>
-            <span id="drawdown-period" class="text-xs text-[#526a73]">最近 7 天</span>
+            <h2 class="text-sm font-semibold text-[#102128]" title="按周期净值快照计算，账户出入金可能导致阶跃">权益回撤</h2>
+            <span id="drawdown-period" class="text-xs text-[#526a73] whitespace-nowrap">最近 7 天</span>
           </div>
 
           <div class="grid grid-cols-2 divide-x divide-[#e3ece9] mt-3.5 pt-3 border-t border-[#ebf1ef]">
-            <div class="pr-4">
+            <div class="pr-3 sm:pr-4">
               <div class="text-xs text-[#526a73]">区间最大回撤</div>
               <div id="max-drawdown" class="font-display text-xl font-bold tabular-nums text-[#526a73] mt-1">—</div>
               <div id="max-drawdown-pct" class="font-display text-xs font-medium tabular-nums text-[#526a73] mt-0.5">—</div>
             </div>
-            <div class="pl-4">
+            <div class="pl-3 sm:pl-4">
               <div class="text-xs text-[#526a73]">当前回撤</div>
               <div id="current-drawdown-pct" class="font-display text-xl font-bold tabular-nums text-[#526a73] mt-1">—</div>
-              <div class="text-xs text-[#526a73] mt-0.5">相对区间高点</div>
+              <div class="text-xs text-[#526a73] mt-0.5">含出入金口径</div>
             </div>
           </div>
-          <p class="text-xs text-[#526a73] mt-3 pt-2.5 border-t border-[#ebf1ef]">按周期净值快照计算，账户出入金可能导致阶跃。</p>
         </div>
 
         <!-- Execution Issues Section -->
-        <div class="p-4 sm:p-5 flex-1 flex flex-col min-h-[190px]">
-          <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[#ebf1ef]">
+        <div id="execution-issues-section" class="md:col-span-7 xl:col-span-12 flex-1 flex flex-col min-h-[190px] transition-colors">
+          <div id="execution-issues-header" class="px-4 sm:px-5 pt-4 sm:pt-5 pb-2.5 border-b border-[#ebf1ef] flex items-center justify-between gap-2 transition-colors">
             <h2 class="text-sm font-semibold text-[#102128]">执行异常</h2>
             <span id="execution-issue-count" class="text-xs tabular-nums px-2 py-0.5 rounded-full bg-[#eaf0ee] text-[#3f5760]">—</span>
           </div>
-          <div id="execution-issues" tabindex="0" role="region" aria-label="执行异常记录列表" class="flex-1 divide-y divide-[#eaf0ee] max-h-56 overflow-y-auto ledger-scroll pr-1">
+          <div id="execution-issues" tabindex="0" role="region" aria-label="执行异常记录列表" class="flex-1 px-4 sm:px-5 pb-3 divide-y divide-[#eaf0ee] max-h-56 md:max-h-48 xl:max-h-60 overflow-y-auto ledger-scroll">
             <div class="text-xs text-[#526a73] py-6 text-center">等待执行数据</div>
           </div>
-          <div id="execution-issues-hint" class="hidden pt-1.5 text-center text-xs text-[#135d73] font-medium border-t border-[#ebf1ef]">向下滚动查看更多异常记录 ↓</div>
+          <div id="execution-issues-hint" class="hidden py-1.5 text-center text-xs text-[#135d73] font-medium border-t border-[#ebf1ef]">向下滚动查看更多异常 ↓</div>
         </div>
       </aside>
     </div>
@@ -318,10 +316,10 @@
           </div>
         </div>
 
-        <div class="mt-3 pt-3 border-t border-[#eaf0ee] flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span class="text-[#526a73]">注销价 / T3 出清机制</span>
-          <button type="button" popovertarget="writeoff-rule-popover" class="min-h-6 px-2 py-0.5 rounded border border-[#d4dfdc] bg-[#f7faf9] text-xs font-medium text-[#135d73] hover:bg-[#eaf0ee] transition-colors">
-            查看触发阈值规则
+        <div class="mt-3 pt-2.5 border-t border-[#eaf0ee] flex items-center justify-between gap-2 text-xs">
+          <span class="text-[#526a73]">注销价 / T3 出清</span>
+          <button type="button" popovertarget="writeoff-rule-popover" class="min-h-7 px-2.5 py-0.5 rounded border border-[#d4dfdc] bg-[#f7faf9] text-xs font-medium text-[#135d73] hover:bg-[#eaf0ee] transition-colors">
+            触发规则
           </button>
           <div id="writeoff-rule-popover" popover="auto" class="ledger-popover">
             <p class="font-semibold text-[#102128] mb-1">注销价（T3 出清）规则</p>
@@ -373,7 +371,7 @@
     </div>
 
     <!-- Full-Width Ledger Workbench: Positions / Fills / Ranking -->
-    <section id="workbench-section" class="ledger-plane overflow-hidden scroll-mt-20" aria-label="交易明细工作台">
+    <section id="workbench-section" class="ledger-plane min-w-0 w-full overflow-hidden scroll-mt-20" aria-label="交易明细工作台">
       <h2 class="sr-only">交易明细工作台</h2>
       <!-- Workbench Navigation Bar -->
       <div class="px-4 sm:px-5 border-b border-[#d4dfdc] bg-[#f7faf9] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
@@ -439,7 +437,7 @@
       </div>
 
       <!-- Tab Panel 1: Managed Positions Table -->
-      <div id="view-positions" role="tabpanel" aria-labelledby="tab-positions">
+      <div id="view-positions" role="tabpanel" aria-labelledby="tab-positions" class="min-w-0">
         <div id="positions-sort-status" role="status" aria-live="polite" class="sr-only"></div>
         <div class="table-shell-wrap">
           <div tabindex="0" role="region" aria-labelledby="positions-caption" class="table-shell ledger-scroll">
@@ -563,7 +561,7 @@
       <!-- Tab Panel 3: Symbol Realized Ranking -->
       <div id="view-ranking" role="tabpanel" aria-labelledby="tab-ranking" hidden="until-found">
         <div class="p-4 sm:p-5">
-          <p id="ranking-subtitle" class="text-xs text-[#526a73] mb-3">收益排行 Top 10 · 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）</p>
+          <p id="ranking-subtitle" class="text-xs text-[#526a73] mb-3">Top 10 已实现毛盈亏（未扣手续费与资金费）</p>
           <div id="ranking-container" class="grid grid-cols-1 lg:grid-cols-2 gap-x-8 w-full">
             <div class="col-span-full text-[#526a73] text-xs py-8 text-center">正在计算收益排行...</div>
           </div>
@@ -573,14 +571,11 @@
       <!-- Workbench Footer -->
       <div id="position-footer" class="py-2.5 px-4 sm:px-5 bg-[#f7faf9] border-t border-[#d4dfdc] flex flex-wrap items-center justify-between gap-2 text-xs text-[#526a73]">
         <div id="position-summary-text" class="tabular-nums">等待同步...</div>
-        <div class="flex items-center gap-3">
-          <span id="table-scroll-hint" class="hidden text-[#135d73] font-medium">左右滑动查看盈亏与成本列 →</span>
-          <span class="hidden sm:inline">点击标的可展开价格阶梯与关联成交</span>
-        </div>
+        <span id="table-scroll-hint" class="hidden text-[#135d73] font-medium">左右滑动查看盈亏列 →</span>
       </div>
     </section>
   </main>
 
-  <script type="module" src="js/app.js?v=20261202-1"></script>
+  <script type="module" src="js/app.js?v=20261202-2"></script>
 </body>
 </html>

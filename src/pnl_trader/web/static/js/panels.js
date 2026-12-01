@@ -19,7 +19,7 @@ import {
   showMessage,
   buildTierBadgeNode,
   buildSymbolLocateButton,
-} from './state.js?v=20261202-1';
+} from './state.js?v=20261202-2';
 
 const CRITICAL_ISSUE_CATEGORIES = new Set([
   'REVIEW_RUN_ERROR',
@@ -30,6 +30,11 @@ const CRITICAL_ISSUE_CATEGORIES = new Set([
   'INTENT_CONFLICT',
   'LEVERAGE_UNAVAILABLE',
 ]);
+
+export function countCriticalExecutionIssues(issues) {
+  if (!Array.isArray(issues)) return 0;
+  return issues.filter(i => CRITICAL_ISSUE_CATEGORIES.has(i.category)).length;
+}
 
 let uptimeRefs = null;
 const lastUptimeState = { visible: null, text: null };
@@ -58,8 +63,8 @@ export function renderTradingUptime() {
   }
 
   if (lastUptimeState.visible !== true) {
-    wrapEl.className = 'hidden sm:flex flex-col text-xs leading-tight shrink-0';
-    dividerEl.className = 'h-6 w-px bg-[#255362] hidden sm:block';
+    wrapEl.className = 'hidden lg:flex flex-col text-xs leading-tight shrink-0';
+    dividerEl.className = 'h-6 w-px bg-[#255362] hidden lg:block';
     lastUptimeState.visible = true;
   }
 
@@ -135,8 +140,14 @@ export function renderEquitySummary(eq) {
   const kpiLeverage = document.getElementById('kpi-actual-leverage');
   const kpiUnrealized = document.getElementById('kpi-unrealized-pnl');
   const kpiCushion = document.getElementById('kpi-margin-cushion');
+  const kpiNotionalCell = document.getElementById('kpi-notional-cell');
 
   const kpiBaseClass = 'font-display text-[22px] xl:text-[28px] leading-none font-bold tabular-nums tracking-tight min-w-0';
+  const setNotionalAlertTint = (isAlert) => {
+    if (kpiNotionalCell) {
+      kpiNotionalCell.classList.toggle('bg-[#fef7f7]', isAlert);
+    }
+  };
 
   if (eq.latest) {
     kpiEquity.textContent = formatUsd(eq.latest.equity);
@@ -155,22 +166,30 @@ export function renderEquitySummary(eq) {
     const availNum = Number(eq.latest.available_balance);
     if (Number.isFinite(eqNum) && eqNum > 0 && Number.isFinite(availNum)) {
       const cushionPct = (availNum / eqNum) * 100;
-      let cushionStatus = '充裕';
-      let cushionColor = 'text-[#0a7052]';
       if (cushionPct < 25) {
-        cushionStatus = '告警';
-        cushionColor = 'text-[#bd2b2b]';
+        setNotionalAlertTint(true);
+        kpiCushion.className = 'risk-chip risk-chip-triggered font-display font-semibold tabular-nums';
+        const dot = createNode('span', 'w-1.5 h-1.5 rounded-full bg-[#bd2b2b] shrink-0');
+        dot.setAttribute('aria-hidden', 'true');
+        kpiCushion.replaceChildren(dot, document.createTextNode(`${cushionPct.toFixed(1)}% · 告警`));
       } else if (cushionPct < 45) {
-        cushionStatus = '偏紧';
-        cushionColor = 'text-[#985506]';
+        setNotionalAlertTint(false);
+        kpiCushion.className = 'risk-chip risk-chip-near font-display font-semibold tabular-nums';
+        const dot = createNode('span', 'w-1.5 h-1.5 rounded-full bg-[#985506] shrink-0');
+        dot.setAttribute('aria-hidden', 'true');
+        kpiCushion.replaceChildren(dot, document.createTextNode(`${cushionPct.toFixed(1)}% · 偏紧`));
+      } else {
+        setNotionalAlertTint(false);
+        kpiCushion.textContent = `${cushionPct.toFixed(1)}% · 充裕`;
+        kpiCushion.className = 'font-display font-semibold tabular-nums text-[#0a7052]';
       }
-      kpiCushion.textContent = `${cushionPct.toFixed(1)}% · ${cushionStatus}`;
-      kpiCushion.className = `font-display font-semibold tabular-nums ${cushionColor}`;
     } else {
+      setNotionalAlertTint(false);
       kpiCushion.textContent = '—';
       kpiCushion.className = 'font-display font-medium tabular-nums text-[#526a73]';
     }
   } else {
+    setNotionalAlertTint(false);
     kpiEquity.textContent = '—';
     kpiAvailable.textContent = '—';
     kpiNotional.textContent = '—';
@@ -219,15 +238,15 @@ export function renderAccountKpis(ov, an) {
     realizedCaveats.push(`含 ${ov.other_fee_count} 笔非 USDT 手续费`);
   }
   if (!state.ledgerAvailable) {
-    realizedNoteEl.textContent = '等待账本 · 已扣手续费，未计资金费用';
-    realizedNoteEl.className = 'text-xs text-[#526a73] leading-snug mt-1.5';
+    realizedNoteEl.textContent = '等待账本 · 未计资金费';
+    realizedNoteEl.className = 'text-xs text-[#526a73] leading-snug';
   } else if (realizedCaveats.length > 0) {
-    const detailText = `${realizedCaveats.join('，')}，净盈亏暂缓统计（未计资金费用）`;
+    const detailText = `${realizedCaveats.join('，')}，净盈亏暂缓统计（未计资金费）`;
     realizedNoteEl.textContent = detailText;
-    realizedNoteEl.className = 'text-xs text-[#985506] font-medium leading-snug mt-1.5';
+    realizedNoteEl.className = 'text-xs text-[#985506] font-medium leading-snug';
   } else {
-    realizedNoteEl.textContent = '已扣手续费 · 未计资金费用';
-    realizedNoteEl.className = 'text-xs text-[#526a73] leading-snug mt-1.5';
+    realizedNoteEl.textContent = '已扣手续费 · 未计资金费';
+    realizedNoteEl.className = 'text-xs text-[#526a73] leading-snug';
   }
 
   document.getElementById('kpi-fill-count').textContent = state.ledgerAvailable ? `${ov.fill_count} 笔成交订单` : '—';
@@ -487,7 +506,7 @@ export function renderTierExposure(exposure) {
 
     const track = createNode('div', 'viz-bar-track h-2 rounded-sm bg-[#eaf0ee] overflow-hidden');
     const bar = createNode('div', 'viz-bar-fill h-full rounded-sm');
-    bar.style.width = `${ratio}%`;
+    bar.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio / 100)).toFixed(4)})`;
     bar.style.backgroundColor = tier.barColor;
     track.append(bar);
     row.append(labels, track);
@@ -557,7 +576,8 @@ export function renderCosts(costs) {
     const barWrap = createNode('div', 'flex items-center gap-2 min-w-0');
     const track = createNode('div', 'viz-bar-track flex-1 h-1.5 rounded-sm bg-[#eaf0ee] overflow-hidden');
     const fill = createNode('div', 'viz-bar-fill h-full rounded-sm bg-[#1a7692]');
-    fill.style.width = `${day.commission_usdt > 0 ? Math.max(6, ratio) : 0}%`;
+    const scale = day.commission_usdt > 0 ? Math.max(0.06, Math.min(1, ratio / 100)) : 0;
+    fill.style.transform = `scaleX(${scale.toFixed(4)})`;
     track.append(fill);
     barWrap.append(track, createNode('span', 'text-xs tabular-nums text-[#526a73] w-9 text-right shrink-0', `${day.fill_count}笔`));
 
@@ -584,6 +604,14 @@ export function updateExecutionIssuesScrollHint() {
 export function renderExecutionIssues(issues) {
   const container = document.getElementById('execution-issues');
   const countEl = document.getElementById('execution-issue-count');
+  const headerEl = document.getElementById('execution-issues-header');
+
+  const setCriticalHeader = (hasCritical) => {
+    if (!headerEl) return;
+    headerEl.classList.toggle('bg-[#fef5f5]', hasCritical);
+    headerEl.classList.toggle('border-[#f0b5b5]', hasCritical);
+    headerEl.classList.toggle('border-[#ebf1ef]', !hasCritical);
+  };
 
   const labels = {
     PRICE_MISSING: '行情价格缺失',
@@ -603,6 +631,7 @@ export function renderExecutionIssues(issues) {
   if (!state.ledgerAvailable) {
     const key = 'WAIT';
     if (isRenderUnchanged(container, key)) return;
+    setCriticalHeader(false);
     countEl.textContent = '等待账本';
     countEl.className = 'text-xs tabular-nums px-2 py-0.5 rounded-full bg-[#eaf0ee] text-[#3f5760]';
     showMessage(container, 'text-xs text-[#526a73] py-6 text-center', '等待账本数据');
@@ -627,6 +656,7 @@ export function renderExecutionIssues(issues) {
   }
 
   if (sortedIssues.length === 0) {
+    setCriticalHeader(false);
     countEl.textContent = '正常 · 0 项';
     countEl.className = 'text-xs tabular-nums font-semibold px-2 py-0.5 rounded-full bg-[#e6f5ef] text-[#0a7052] border border-[#a5dcc8]';
 
@@ -644,7 +674,8 @@ export function renderExecutionIssues(issues) {
     return;
   }
 
-  const criticalCount = sortedIssues.filter(i => CRITICAL_ISSUE_CATEGORIES.has(i.category)).length;
+  const criticalCount = countCriticalExecutionIssues(sortedIssues);
+  setCriticalHeader(criticalCount > 0);
   countEl.textContent = criticalCount > 0 ? `${sortedIssues.length} 项 (${criticalCount} 高优)` : `${sortedIssues.length} 项提示`;
   countEl.className = criticalCount > 0
     ? 'text-xs tabular-nums font-semibold px-2 py-0.5 rounded-full bg-[#fcecec] text-[#bd2b2b] border border-[#f0b5b5]'
@@ -652,7 +683,12 @@ export function renderExecutionIssues(issues) {
 
   container.replaceChildren(...sortedIssues.map(issue => {
     const isCritical = CRITICAL_ISSUE_CATEGORIES.has(issue.category);
-    const item = createNode('article', 'py-3 first:pt-2.5 last:pb-1');
+    const item = createNode(
+      'article',
+      isCritical
+        ? 'py-3 -mx-4 sm:-mx-5 px-4 sm:px-5 bg-[#fff9f9]'
+        : 'py-3 first:pt-2.5 last:pb-1',
+    );
     const header = createNode('div', 'flex items-center justify-between gap-2');
 
     const titleWrap = createNode('div', 'flex items-center gap-1.5 min-w-0');
@@ -689,7 +725,7 @@ export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills 
     const key = !state.ledgerAvailable ? 'WAIT' : 'PENDING';
     if (isRenderUnchanged(container, key)) return;
     if (subtitleEl) {
-      subtitleEl.textContent = '收益排行 Top 10 · 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）';
+      subtitleEl.textContent = 'Top 10 已实现毛盈亏（未扣手续费与资金费）';
     }
     const message = !state.ledgerAvailable ? '等待账本数据' : '平仓流水待对账，收益排名暂不可用';
     showMessage(container, 'col-span-full text-[#526a73] text-xs py-8 text-center', message);
@@ -700,7 +736,7 @@ export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills 
     const key = 'EMPTY';
     if (isRenderUnchanged(container, key)) return;
     if (subtitleEl) {
-      subtitleEl.textContent = '收益排行 Top 10 · 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）';
+      subtitleEl.textContent = 'Top 10 已实现毛盈亏（未扣手续费与资金费）';
     }
     showMessage(container, 'col-span-full text-[#526a73] text-xs py-8 text-center', '暂无收益排名记录');
     saveRenderSnapshot(container, key);
@@ -716,8 +752,8 @@ export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills 
 
   if (subtitleEl) {
     subtitleEl.textContent = query
-      ? `收益排行 Top 10（匹配 ${filtered.length} / ${symbols.length}）· 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）`
-      : '收益排行 Top 10 · 按标的累计已实现毛盈亏排序（未扣减单币手续费与资金费）';
+      ? `Top 10 匹配 ${filtered.length} / ${symbols.length} · 未扣手续费与资金费`
+      : 'Top 10 已实现毛盈亏（未扣手续费与资金费）';
   }
 
   if (filtered.length === 0) {
@@ -752,7 +788,7 @@ export function renderRanking(symbols = state.rankingSymbols, pendingCloseFills 
 
     const track = createNode('div', 'viz-bar-track col-span-full sm:col-span-1 order-last sm:order-none h-2 rounded-sm bg-[#eaf0ee] overflow-hidden');
     const fill = createNode('div', 'viz-bar-fill h-full rounded-sm');
-    fill.style.width = `${widthPct}%`;
+    fill.style.transform = `scaleX(${(widthPct / 100).toFixed(4)})`;
     fill.style.backgroundColor = val > 0 ? '#0a7052' : val < 0 ? '#bd2b2b' : '#768d88';
     track.append(fill);
 

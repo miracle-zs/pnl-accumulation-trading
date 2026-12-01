@@ -1,6 +1,6 @@
 // API Fetching and Data Synchronization Service
 
-import { renderRetinaChart, setChartVisualState } from './chart.js?v=20261202-1';
+import { renderRetinaChart, setChartVisualState } from './chart.js?v=20261202-2';
 import {
   state,
   POSITIONS_COL_COUNT,
@@ -19,9 +19,10 @@ import {
   renderTierExposure,
   renderCosts,
   renderExecutionIssues,
+  countCriticalExecutionIssues,
   renderFills,
   renderRanking,
-} from './renderers.js?v=20261202-1';
+} from './renderers.js?v=20261202-2';
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -452,9 +453,16 @@ export async function fetchData() {
 
     state.ledgerAvailable = ov.status === 'LOCAL_LEDGER_ONLY';
     const pendingCloseFills = ov.pending_close_fill_count;
+    const criticalIssueCount = state.ledgerAvailable ? countCriticalExecutionIssues(an.execution_issues) : 0;
 
     if (!state.ledgerAvailable) {
       setStatusBadge('status-shell-warn', '等待账本数据', '等待 state.sqlite3 生成');
+    } else if (criticalIssueCount > 0) {
+      setStatusBadge(
+        'status-shell-error',
+        `执行异常 ${criticalIssueCount} 项`,
+        '存在高优执行异常，请检查右侧「执行异常」面板',
+      );
     } else if (pendingCloseFills > 0) {
       setStatusBadge(
         'status-shell-warn',

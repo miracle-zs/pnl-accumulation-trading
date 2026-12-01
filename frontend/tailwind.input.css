@@ -454,7 +454,8 @@
 /* Responsive & Sortable Data Table with Right-Edge & Sticky-Column Scroll Affordances */
 .table-shell-wrap {
   position: relative;
-  container-type: inline-size;
+  min-inline-size: 0;
+  inline-size: 100%;
 }
 
 .chart-axis-footer {
@@ -477,7 +478,9 @@
 }
 
 .table-shell {
+  container-type: inline-size;
   overflow: auto;
+  inline-size: 100%;
   max-inline-size: 100%;
   max-block-size: min(520px, 68vh);
   background-color: #ffffff;
@@ -678,6 +681,66 @@ th[aria-sort="descending"] .sort-icon .chev-down {
   appearance: none;
 }
 
+/* GPU-composited progress / exposure / cost / ranking bars */
+.viz-bar-fill {
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Risk status chips (full 1px hairline border + geometric dot, never one-sided bars) */
+.risk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.15rem;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.risk-chip-triggered {
+  background-color: var(--loss-bg);
+  border-color: var(--loss-border);
+  color: var(--loss);
+}
+
+.risk-chip-near {
+  background-color: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn);
+}
+
+.risk-chip-plum {
+  background-color: var(--tier-t31-bg);
+  border-color: var(--tier-t31-border);
+  color: var(--tier-t31);
+}
+
+.positions-table tbody tr.row-risk-triggered td,
+.positions-table tbody tr.row-risk-triggered th[scope="row"] {
+  background-color: #fff7f7;
+}
+
+.positions-table tbody tr.row-risk-near td,
+.positions-table tbody tr.row-risk-near th[scope="row"] {
+  background-color: #fffcf5;
+}
+
+.positions-table tbody tr.row-risk-triggered:hover td,
+.positions-table tbody tr.row-risk-triggered:hover th[scope="row"] {
+  background-color: #fceeee;
+}
+
+.positions-table tbody tr.row-risk-near:hover td,
+.positions-table tbody tr.row-risk-near:hover th[scope="row"] {
+  background-color: #fbf5e6;
+}
+
 .positions-table tbody tr.row-locate-highlight td,
 .positions-table tbody tr.row-locate-highlight th[scope="row"] {
   background-color: var(--accent-soft);
@@ -752,6 +815,34 @@ th[aria-sort="descending"] .sort-icon .chev-down {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
 }
 
+@media (max-width: 639px) {
+  .positions-table thead th:first-child .sort-header-btn {
+    padding-inline-start: 0.75rem;
+    padding-inline-end: 0.5rem;
+  }
+
+  .positions-table tbody th[scope="row"] {
+    padding: 0.625rem 0.5rem 0.625rem 0.75rem;
+  }
+
+  .positions-table tbody td {
+    padding: 0.625rem 0.625rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .seg-btn {
+    min-block-size: 2rem;
+    padding: 0.3125rem 0.6875rem;
+  }
+
+  .tier-filter-trigger,
+  .row-expand-btn,
+  .symbol-locate-btn {
+    min-block-size: 2rem;
+  }
+}
+
 /* Forced Colors Mode (Windows High Contrast) */
 @media (forced-colors: active) {
   .ledger-tab[aria-selected="true"]::after {
@@ -763,6 +854,7 @@ th[aria-sort="descending"] .sort-icon .chev-down {
   }
   .status-pill,
   .tier-badge,
+  .risk-chip,
   .ledger-plane,
   .ledger-popover {
     border-color: CanvasText;

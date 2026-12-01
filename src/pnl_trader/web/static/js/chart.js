@@ -7,7 +7,7 @@ import {
   formatBeijingHm,
   formatBeijingShortDateTime,
   formatBeijingDateHm,
-} from './renderers.js?v=20261202-1';
+} from './renderers.js?v=20261202-2';
 
 let activeHoverIndex = null;
 let lastTooltipIndex = null;
@@ -564,7 +564,7 @@ function resolveActivePeriod(explicitPeriod = null) {
   return activeBtn?.dataset?.period || null;
 }
 
-function updateStaticChartDom(canvas, points, period, step) {
+function updateStaticChartDom(canvas, points, period, step, width = 640) {
   const startEl = document.getElementById('chart-start-time');
   const latestEl = document.getElementById('chart-latest-time');
   const indicatorEl = document.getElementById('tooltip-indicator');
@@ -582,9 +582,10 @@ function updateStaticChartDom(canvas, points, period, step) {
 
   const firstTimestamp = points[0].captured_at_ms;
   const lastTimestamp = points[points.length - 1].captured_at_ms;
-  startEl.textContent = formatBeijingDateHm(firstTimestamp);
+  const timeFormatter = width < 480 ? formatBeijingShortDateTime : formatBeijingDateHm;
+  startEl.textContent = timeFormatter(firstTimestamp);
   startEl.dateTime = new Date(firstTimestamp).toISOString();
-  latestEl.textContent = formatBeijingDateHm(lastTimestamp);
+  latestEl.textContent = timeFormatter(lastTimestamp);
   latestEl.dateTime = new Date(lastTimestamp).toISOString();
 
   const startEquity = points[0].equity;
@@ -913,7 +914,7 @@ export function renderRetinaChart(points, period = null) {
 
   currentGeometry = drawChartFrame(canvas, container, safePoints, activeHoverIndex, { forceStatic: true });
   syncChartAxisFooterPadding(currentGeometry);
-  updateStaticChartDom(canvas, safePoints, resolvedPeriod, currentGeometry?.step ?? 1);
+  updateStaticChartDom(canvas, safePoints, resolvedPeriod, currentGeometry?.step ?? 1, currentGeometry?.width ?? 640);
 
   if (currentGeometry && activeHoverIndex !== null) {
     updateTooltip(
