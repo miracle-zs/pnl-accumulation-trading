@@ -61,13 +61,8 @@ class ReconciledReviewBatchSource:
         states = {state.symbol: state for state in self._store.list_symbol_states()}
         active_intents = self._store.list_active_order_intents()
         intents_by_symbol = {persisted.intent.symbol: persisted for persisted in active_intents}
-        managed_symbols = {
-            state.symbol for state in states.values()
-            if state.lifecycle in _MANAGED_LIFECYCLES
-        }
-        managed_symbols.update(intents_by_symbol)
         tracked_symbols = set(states)
-        tracked_symbols.update(managed_symbols)
+        tracked_symbols.update(intents_by_symbol)
 
         position_snapshot, signals = await asyncio.gather(
             self._positions.get_position_snapshot(),
@@ -84,9 +79,9 @@ class ReconciledReviewBatchSource:
             actual_qty = position.position_amt if position is not None else ZERO
             if symbol in intents_by_symbol or actual_qty != ZERO:
                 continue
-            signal = signals_by_symbol.get(symbol)
-            stale_reopen = state.lifecycle is Lifecycle.REOPEN_PENDING and (
-                signal is None or signal.delisted or not signal.admitted
+            stale_reopen = (
+                state.lifecycle is Lifecycle.REOPEN_PENDING
+                and not signals_by_symbol[symbol].admitted
             )
             if state.qty > ZERO or stale_reopen:
                 states[symbol] = self._store.clear_flat_symbol_state(

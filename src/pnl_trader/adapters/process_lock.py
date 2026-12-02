@@ -34,6 +34,6 @@ class ProcessFileLock:
     def release(self) -> None:
         fd = self._fd
         if fd is None:
-            return
-        self._fd = None
+            raise RuntimeError("this ProcessFileLock instance does not own its lock")
         os.close(fd)
+        self._fd = None

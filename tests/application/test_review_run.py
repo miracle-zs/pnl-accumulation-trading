@@ -1,7 +1,8 @@
 """Review-cycle acceptance tests with a deterministic fake exchange."""
 
-from decimal import Decimal
+from contextlib import closing
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -276,7 +277,7 @@ class ReviewRunAcceptanceTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertLogs("pnl_trader.application.execution", level="WARNING"):
                     await reviews.run_slot(slot_start_ms=SLOT_START_MS)
                 self.assertEqual(len(store.list_full_closes_missing_fills()), 1)
-            with sqlite3.connect(database_path) as connection:
+            with closing(sqlite3.connect(database_path)) as connection, connection:
                 connection.execute("DROP INDEX trade_fills_by_side_time")
                 connection.execute("ALTER TABLE order_intents DROP COLUMN exchange_order_id")
                 connection.execute("ALTER TABLE order_intents DROP COLUMN full_close_cumulative_quote")
@@ -456,6 +457,7 @@ class _FilledExchange:
         self.events: list[str] = []
         self.lookup_calls = 0
         self.close_fills_available = True
+        self.extra_prices: dict[str, Decimal] = {}
         self._fills_by_exchange_order_id: dict[str, tuple[TradeFillRecord, ...]] = {}
         self._order_snapshots: dict[str, ExchangeOrderSnapshot] = {}
         self._rules = InstrumentRules(
@@ -483,7 +485,7 @@ class _FilledExchange:
 
     async def get_latest_prices(self) -> dict[str, Decimal]:
         prices = {"BTCUSDT": self.price}
-        prices.update(getattr(self, "extra_prices", {}))
+        prices.update(self.extra_prices)
         return prices
 
     async def get_instrument_rules(self, symbol: str) -> InstrumentRules:
