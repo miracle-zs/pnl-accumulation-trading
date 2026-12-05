@@ -43,6 +43,7 @@ def optional_secret(name: str) -> str | None:
 @dataclass(frozen=True, slots=True)
 class RuntimeConfig:
     data_dir: Path
+    pause_dca: bool = False
 
     @classmethod
     def from_environment(cls) -> RuntimeConfig:
@@ -52,8 +53,19 @@ class RuntimeConfig:
             raise ValueError("required environment variable PNL_DATA_DIR is missing")
         data_dir = Path(data_dir_value).expanduser().resolve()
 
+        pause_dca_raw = os.environ.get("PNL_PAUSE_DCA", "").strip().lower()
+        if pause_dca_raw in {"", "0", "false", "no", "off"}:
+            pause_dca = False
+        elif pause_dca_raw in {"1", "true", "yes", "on"}:
+            pause_dca = True
+        else:
+            raise ValueError(
+                f"invalid boolean value for PNL_PAUSE_DCA: {pause_dca_raw!r}"
+            )
+
         return cls(
             data_dir=data_dir,
+            pause_dca=pause_dca,
         )
 
 def validate_runtime_config(config: RuntimeConfig) -> dict[str, object]:
@@ -69,6 +81,7 @@ def validate_runtime_config(config: RuntimeConfig) -> dict[str, object]:
         "status": "valid",
         "mode": "Binance USDⓈ-M Futures",
         "data_dir": str(config.data_dir),
+        "pause_dca": config.pause_dca,
         "checked": "required local settings only; exchange credentials and permissions are not verified",
     }
 
@@ -110,10 +123,15 @@ async def run_application(config: RuntimeConfig) -> None:
                     store=store,
                     exchange=exchange,
                 )
+                if config.pause_dca:
+                    logger.warning(
+                        "PNL_PAUSE_DCA 已启用：暂停 ADD_T2 / ADD_T3 加仓，保留 OPEN_T1 开仓及所有平仓"
+                    )
                 symbol_reviews = SymbolReviewExecutor(
                     store=store,
                     exchange=exchange,
                     execution=execution,
+                    allow_dca=not config.pause_dca,
                 )
                 batch_source = ReconciledReviewBatchSource(
                     store=store,

@@ -360,6 +360,41 @@ class ConfirmedExecutionTransitionTests(unittest.TestCase):
         decision = decide_strategy(legacy_partial, Observation(admitted=True, price=D("12.5")))
         self.assertEqual(decision.action, Action.HOLD)
 
+    def test_pausing_dca_blocks_t2_and_t3_additions_while_keeping_open_and_exits(self) -> None:
+        t1_state = open_state(Tier.T1, qty="0.1", entry_qty="0.1", average="100", anchor="100")
+        t2_state = open_state(Tier.T2, qty="0.5", entry_qty="0.5", average="60", anchor="50")
+
+        self.assertEqual(
+            decide_strategy(t1_state, Observation(admitted=True, price=D("50"), allow_dca=False)).action,
+            Action.HOLD,
+        )
+        self.assertEqual(
+            decide_strategy(t2_state, Observation(admitted=True, price=D("25"), allow_dca=False)).action,
+            Action.HOLD,
+        )
+        self.assertEqual(
+            decide_strategy(
+                SymbolState(symbol="TESTUSDT"),
+                Observation(admitted=True, price=D("100"), allow_dca=False),
+            ).action,
+            Action.OPEN_T1,
+        )
+        self.assertEqual(
+            decide_strategy(
+                SymbolState(symbol="TESTUSDT", lifecycle=Lifecycle.REOPEN_PENDING),
+                Observation(admitted=True, price=D("100"), allow_dca=False),
+            ).action,
+            Action.OPEN_T1,
+        )
+        self.assertEqual(
+            decide_strategy(t1_state, Observation(admitted=True, price=D("110"), allow_dca=False)).action,
+            Action.CLOSE_T1,
+        )
+        self.assertEqual(
+            decide_strategy(t2_state, Observation(admitted=True, price=D("72"), allow_dca=False)).action,
+            Action.CLOSE_T2_BATCH1,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -53,10 +53,12 @@ class SymbolReviewExecutor:
         store: SQLiteStateStore,
         exchange: ExchangeGatewayPort,
         execution: ExecutionCoordinator,
+        allow_dca: bool = True,
     ) -> None:
         self._store = store
         self._exchange = exchange
         self._execution = execution
+        self._allow_dca = allow_dca
         self._configured_leverage_symbols: set[str] = set()
         self._unsupported_leverage_slots: dict[str, int] = {}
 
@@ -75,6 +77,7 @@ class SymbolReviewExecutor:
         observation = Observation(
             admitted=admitted,
             price=price,
+            allow_dca=self._allow_dca,
         )
         decision = decide_strategy(state, observation)
         if active_intent is None and decision.action is Action.HOLD:

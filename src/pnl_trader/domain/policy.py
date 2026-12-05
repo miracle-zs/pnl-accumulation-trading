@@ -43,7 +43,7 @@ def decide_strategy(state: SymbolState, observation: Observation) -> Decision:
     if state.tier is Tier.T1:
         if ret >= T1_TAKE_PROFIT:
             return _close_all(state, Action.CLOSE_T1)
-        if price <= dca_price and observation.admitted:
+        if price <= dca_price and observation.admitted and observation.allow_dca:
             return Decision(
                 Action.ADD_T2,
                 buy_notional=T2_NOTIONAL,
@@ -60,7 +60,7 @@ def decide_strategy(state: SymbolState, observation: Observation) -> Decision:
                 Action.CLOSE_T2_BATCH1,
                 target,
             )
-        if price <= dca_price and observation.admitted:
+        if price <= dca_price and observation.admitted and observation.allow_dca:
             return Decision(
                 Action.ADD_T3,
                 buy_notional=T3_NOTIONAL,

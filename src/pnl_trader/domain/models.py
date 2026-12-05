@@ -133,11 +133,13 @@ class Observation:
     """One positive market price and the symbol's universe admission decision.
 
     Admission authorizes opening, DCA increases, and reopening after a full
-    close. ``price`` is the strategy's only market-price reference.
+    close. ``allow_dca`` permits Tier-2 and Tier-3 DCA additions when true.
+    ``price`` is the strategy's only market-price reference.
     """
 
     admitted: bool
     price: Decimal
+    allow_dca: bool = True
 
     def __post_init__(self) -> None:
         if not isinstance(self.price, Decimal):
