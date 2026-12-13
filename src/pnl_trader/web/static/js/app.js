@@ -115,8 +115,8 @@ function switchView(view, { skipScrollIntoView = false, persist = true } = {}) {
     }
   });
 
-  const tierGroup = document.getElementById('tier-filter-group');
-  if (tierGroup) tierGroup.classList.toggle('hidden', view !== 'positions');
+  const tierControl = document.getElementById('tier-filter-control') || document.getElementById('tier-filter-group');
+  if (tierControl) tierControl.classList.toggle('hidden', view !== 'positions');
   const pnlGroup = document.getElementById('pnl-filter-group');
   if (pnlGroup) pnlGroup.classList.toggle('hidden', view !== 'positions');
   const fillsLimitGroup = document.getElementById('fills-limit-group');
@@ -337,6 +337,10 @@ function bindControls() {
   document.querySelectorAll('#tier-filter-group [data-tier]').forEach(btn => {
     btn.addEventListener('click', () => filterTier(btn.dataset.tier));
   });
+  const tierSelect = document.getElementById('tier-filter-select');
+  if (tierSelect) {
+    tierSelect.addEventListener('change', () => filterTier(tierSelect.value));
+  }
   document.querySelectorAll('#pnl-filter-group [data-pnl]').forEach(btn => {
     btn.addEventListener('click', () => filterPnl(btn.dataset.pnl));
   });

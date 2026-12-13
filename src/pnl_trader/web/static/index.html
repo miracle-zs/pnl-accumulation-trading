@@ -210,7 +210,20 @@
         <!-- Drawdown Section -->
         <div class="md:col-span-5 xl:col-span-12 p-4 sm:p-5 border-b md:border-b-0 md:border-r xl:border-r-0 xl:border-b border-border flex flex-col">
           <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-ink" title="按周期净值快照计算，账户出入金可能导致阶跃">权益回撤</h2>
+            <div class="flex items-center gap-1.5">
+              <h2 class="text-sm font-semibold text-ink">权益回撤</h2>
+              <button type="button" popovertarget="drawdown-rule-popover" aria-label="查看权益回撤统计口径" class="help-icon-btn">
+                <svg class="w-3.5 h-3.5" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M12 16v-4"/>
+                  <path d="M12 8h.01"/>
+                </svg>
+              </button>
+              <div id="drawdown-rule-popover" popover="auto" class="ledger-popover">
+                <p class="font-semibold text-ink mb-1">权益回撤统计口径</p>
+                <p class="text-ink-secondary">按周期净值快照计算，区间内账户出入金可能导致净值阶跃并计入回撤波动。</p>
+              </div>
+            </div>
             <span id="drawdown-period" class="text-xs text-ink-muted whitespace-nowrap">最近 7 天</span>
           </div>
 
@@ -267,45 +280,57 @@
         <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <!-- Symbol Counts per Tier (3 main tiers + inline sub-stage legend, aligned with exposure column) -->
           <div id="tier-distribution-list" class="flex flex-col justify-between gap-3 min-h-[168px] text-xs py-1">
-            <div class="flex-1 flex flex-col justify-between divide-y divide-border-subtle">
-              <div class="flex-1 flex items-center py-1">
-                <button type="button" data-filter-tier="T1" aria-label="在持仓工作台中筛选 T1 基础底仓标的" title="点击筛选 T1 基础底仓" class="tier-filter-trigger w-full flex items-center justify-between gap-2 rounded px-1.5 -mx-1.5 py-1.5 text-left hover:bg-surface-hover transition-colors">
+            <div class="flex-1 flex flex-col justify-between gap-2">
+              <div class="flex items-center">
+                <button type="button" data-filter-tier="T1" aria-pressed="false" aria-label="在持仓工作台中筛选 T1 基础底仓标的" title="点击筛选 T1 基础底仓" class="tier-filter-trigger w-full flex items-center justify-between gap-2 rounded px-2 -mx-2 py-1.5 text-left hover:bg-surface-hover transition-colors">
                   <span class="flex items-center gap-2 text-ink">
                     <span class="w-2 h-2 rounded-full bg-tier-t1-bar shrink-0" aria-hidden="true"></span>
                     <span class="tier-row-label">T1 基础底仓</span>
                   </span>
-                  <span class="font-display font-semibold tabular-nums text-ink whitespace-nowrap" id="tier-cnt-t1">—</span>
+                  <span class="inline-flex items-center gap-1 shrink-0">
+                    <span class="font-display font-semibold tabular-nums text-ink whitespace-nowrap" id="tier-cnt-t1">—</span>
+                    <svg class="tier-filter-chevron w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.25 2.75 7.75 6l-3.5 3.25"/></svg>
+                  </span>
                 </button>
               </div>
-              <div class="flex-1 flex items-center py-1">
-                <button type="button" data-filter-tier="T2" aria-label="在持仓工作台中筛选 T2 补仓阶段标的" title="点击筛选 T2 补仓阶段" class="tier-filter-trigger w-full rounded px-1.5 -mx-1.5 py-1.5 text-left hover:bg-surface-hover transition-colors">
+              <div class="flex items-center">
+                <button type="button" data-filter-tier="T2" aria-pressed="false" aria-label="在持仓工作台中筛选 T2 补仓阶段标的" title="点击筛选 T2 补仓阶段" class="tier-filter-trigger w-full rounded px-2 -mx-2 py-1.5 text-left hover:bg-surface-hover transition-colors">
                   <div class="flex items-center justify-between gap-2">
                     <span class="flex items-center gap-2 text-ink">
                       <span class="w-2 h-2 rounded-full bg-tier-t2-bar shrink-0" aria-hidden="true"></span>
                       <span class="tier-row-label">T2 补仓阶段</span>
                     </span>
-                    <span class="font-display font-semibold tabular-nums text-ink whitespace-nowrap" id="tier-cnt-t2">—</span>
+                    <span class="inline-flex items-center gap-1 shrink-0">
+                      <span class="font-display font-semibold tabular-nums text-ink whitespace-nowrap" id="tier-cnt-t2">—</span>
+                      <svg class="tier-filter-chevron w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.25 2.75 7.75 6l-3.5 3.25"/></svg>
+                    </span>
                   </div>
                   <div id="tier-sub-t2" class="text-xs text-ink-muted tabular-nums pl-4 mt-1 flex items-center flex-wrap gap-x-1.5">—</div>
                 </button>
               </div>
-              <div class="flex-1 flex items-center py-1">
-                <button type="button" data-filter-tier="T3" aria-label="在持仓工作台中筛选 T3 深度阶段标的" title="点击筛选 T3 深度阶段" class="tier-filter-trigger w-full rounded px-1.5 -mx-1.5 py-1.5 text-left hover:bg-surface-hover transition-colors">
+              <div class="flex items-center">
+                <button type="button" data-filter-tier="T3" aria-pressed="false" aria-label="在持仓工作台中筛选 T3 深度阶段标的" title="点击筛选 T3 深度阶段" class="tier-filter-trigger w-full rounded px-2 -mx-2 py-1.5 text-left hover:bg-surface-hover transition-colors">
                   <div class="flex items-center justify-between gap-2">
                     <span class="flex items-center gap-2 text-ink">
                       <span class="w-2 h-2 rounded-full bg-tier-t3-bar shrink-0" aria-hidden="true"></span>
                       <span class="tier-row-label">T3 深度阶段</span>
                     </span>
-                    <span class="font-display font-semibold tabular-nums text-ink whitespace-nowrap" id="tier-cnt-t3">—</span>
+                    <span class="inline-flex items-center gap-1 shrink-0">
+                      <span class="font-display font-semibold tabular-nums text-ink whitespace-nowrap" id="tier-cnt-t3">—</span>
+                      <svg class="tier-filter-chevron w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.25 2.75 7.75 6l-3.5 3.25"/></svg>
+                    </span>
                   </div>
                   <div id="tier-sub-t3" class="text-xs text-ink-muted tabular-nums pl-4 mt-1 flex items-center flex-wrap gap-x-1.5">—</div>
                 </button>
               </div>
             </div>
             <div class="border-t border-border-subtle pt-2 text-xs">
-              <button type="button" data-filter-tier="REDUCING" aria-label="在持仓工作台中筛选分批减仓中标的" title="点击筛选分批减仓中标的" class="tier-filter-trigger w-full flex items-center justify-between gap-2 rounded px-1.5 -mx-1.5 py-0.5 text-left hover:bg-surface-hover transition-colors">
+              <button type="button" data-filter-tier="REDUCING" aria-pressed="false" aria-label="在持仓工作台中筛选分批减仓中标的" title="点击筛选分批减仓中标的" class="tier-filter-trigger w-full flex items-center justify-between gap-2 rounded px-2 -mx-2 py-1 text-left hover:bg-surface-hover transition-colors">
                 <span class="text-ink-muted tier-row-label">分批减仓中</span>
-                <span id="tier-cnt-reducing" class="font-display tabular-nums font-bold text-ink">—</span>
+                <span class="inline-flex items-center gap-1 shrink-0">
+                  <span id="tier-cnt-reducing" class="font-display tabular-nums font-bold text-ink">—</span>
+                  <svg class="tier-filter-chevron w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.25 2.75 7.75 6l-3.5 3.25"/></svg>
+                </span>
               </button>
             </div>
           </div>
@@ -318,8 +343,13 @@
 
         <div class="mt-3 pt-2.5 border-t border-border-subtle flex items-center justify-between gap-2 text-xs">
           <span class="text-ink-muted">注销价 / T3 出清</span>
-          <button type="button" popovertarget="writeoff-rule-popover" class="min-h-7 px-2.5 py-0.5 rounded border border-border bg-surface-muted text-xs font-medium text-accent hover:bg-surface-subtle transition-colors">
-            触发规则
+          <button type="button" popovertarget="writeoff-rule-popover" class="min-h-7 px-2.5 py-0.5 rounded border border-border bg-surface-muted text-xs font-medium text-accent hover:bg-surface-subtle transition-colors inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 16v-4"/>
+              <path d="M12 8h.01"/>
+            </svg>
+            <span>查看触发规则</span>
           </button>
           <div id="writeoff-rule-popover" popover="auto" class="ledger-popover">
             <p class="font-semibold text-ink mb-1">注销价（T3 出清）规则</p>
@@ -377,31 +407,80 @@
       <div class="px-4 sm:px-5 border-b border-border bg-surface-muted flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div class="ledger-tablist" role="tablist" aria-label="交易详情视图切换">
           <button type="button" role="tab" id="tab-positions" data-view="positions" aria-controls="view-positions" aria-selected="true" tabindex="0" class="ledger-tab">
-            托管持仓
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+              <polyline points="2 17 12 22 22 17"/>
+              <polyline points="2 12 12 17 22 12"/>
+            </svg>
+            <span>托管持仓</span>
           </button>
           <button type="button" role="tab" id="tab-fills" data-view="fills" aria-controls="view-fills" aria-selected="false" tabindex="-1" class="ledger-tab">
-            近期成交
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 3 4 7l4 4"/>
+              <path d="M4 7h16"/>
+              <path d="m16 21 4-4-4-4"/>
+              <path d="M20 17H4"/>
+            </svg>
+            <span>近期成交</span>
           </button>
           <button type="button" role="tab" id="tab-ranking" data-view="ranking" aria-controls="view-ranking" aria-selected="false" tabindex="-1" class="ledger-tab">
-            收益排行
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18"/>
+              <path d="M18 17V9"/>
+              <path d="M13 17V5"/>
+              <path d="M8 17v-3"/>
+            </svg>
+            <span>收益排行</span>
           </button>
         </div>
 
         <!-- Contextual Filters & Symbol Search -->
         <div id="positions-toolbar" class="flex items-center gap-2 flex-wrap pb-2.5 lg:py-2">
-          <div id="tier-filter-group" class="seg-group max-w-full overflow-x-auto" role="group" aria-label="按层级与状态筛选">
-            <button type="button" data-tier="ALL" id="filter-all" aria-pressed="true" class="seg-btn">全部</button>
-            <button type="button" data-tier="T1" id="filter-t1" aria-pressed="false" class="seg-btn">T1</button>
-            <button type="button" data-tier="T2" id="filter-t2" aria-pressed="false" class="seg-btn">T2</button>
-            <button type="button" data-tier="T3" id="filter-t3" aria-pressed="false" class="seg-btn">T3</button>
-            <button type="button" data-tier="REDUCING" id="filter-reducing" aria-pressed="false" class="seg-btn">减仓中</button>
-            <button type="button" data-tier="CLOSING" id="filter-closing" aria-pressed="false" class="seg-btn">待全平</button>
+          <div id="tier-filter-control" class="flex items-center max-w-full">
+            <label for="tier-filter-select" class="sr-only">按层级与状态筛选</label>
+            <select id="tier-filter-select" class="ledger-select sm:hidden">
+              <option value="ALL">全部层级</option>
+              <option value="T1">T1 基础底仓</option>
+              <option value="T2">T2 补仓阶段</option>
+              <option value="T3">T3 深度阶段</option>
+              <option value="REDUCING">减仓中</option>
+              <option value="CLOSING">待全平</option>
+            </select>
+            <div id="tier-filter-group" class="seg-group tier-filter-seg max-w-full overflow-x-auto" role="group" aria-label="按层级与状态筛选">
+              <button type="button" data-tier="ALL" id="filter-all" aria-pressed="true" class="seg-btn">全部</button>
+              <button type="button" data-tier="T1" id="filter-t1" aria-pressed="false" class="seg-btn">
+                <span class="w-1.5 h-1.5 rounded-full bg-tier-t1-bar shrink-0" aria-hidden="true"></span>
+                <span>T1</span>
+              </button>
+              <button type="button" data-tier="T2" id="filter-t2" aria-pressed="false" class="seg-btn">
+                <span class="w-1.5 h-1.5 rounded-full bg-tier-t2-bar shrink-0" aria-hidden="true"></span>
+                <span>T2</span>
+              </button>
+              <button type="button" data-tier="T3" id="filter-t3" aria-pressed="false" class="seg-btn">
+                <span class="w-1.5 h-1.5 rounded-full bg-tier-t3-bar shrink-0" aria-hidden="true"></span>
+                <span>T3</span>
+              </button>
+              <button type="button" data-tier="REDUCING" id="filter-reducing" aria-pressed="false" class="seg-btn">
+                <span class="w-1.5 h-1.5 rounded-full bg-tier-t31-bar shrink-0" aria-hidden="true"></span>
+                <span>减仓中</span>
+              </button>
+              <button type="button" data-tier="CLOSING" id="filter-closing" aria-pressed="false" class="seg-btn">
+                <span class="w-1.5 h-1.5 rounded-full bg-warn shrink-0" aria-hidden="true"></span>
+                <span>待全平</span>
+              </button>
+            </div>
           </div>
 
           <div id="pnl-filter-group" class="seg-group" role="group" aria-label="按盈亏状态筛选">
             <button type="button" data-pnl="ALL" id="pnl-filter-all" aria-pressed="true" class="seg-btn">全部盈亏</button>
-            <button type="button" data-pnl="PROFIT" id="pnl-filter-profit" aria-pressed="false" class="seg-btn">浮盈</button>
-            <button type="button" data-pnl="LOSS" id="pnl-filter-loss" aria-pressed="false" class="seg-btn">浮亏</button>
+            <button type="button" data-pnl="PROFIT" id="pnl-filter-profit" aria-pressed="false" class="seg-btn">
+              <span class="w-1.5 h-1.5 rounded-full bg-gain shrink-0" aria-hidden="true"></span>
+              <span>浮盈</span>
+            </button>
+            <button type="button" data-pnl="LOSS" id="pnl-filter-loss" aria-pressed="false" class="seg-btn">
+              <span class="w-1.5 h-1.5 rounded-full bg-loss shrink-0" aria-hidden="true"></span>
+              <span>浮亏</span>
+            </button>
           </div>
 
           <div id="fills-limit-group" class="seg-group hidden" role="group" aria-label="成交明细显示条数">

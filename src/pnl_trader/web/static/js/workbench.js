@@ -841,6 +841,16 @@ export function syncFilterButtons() {
       btn.setAttribute('aria-pressed', String(val === state.currentTierFilter));
     }
   });
+  const tierSelect = document.getElementById('tier-filter-select');
+  if (tierSelect) {
+    tierSelect.value = state.currentTierFilter;
+  }
+  const tierDistList = document.getElementById('tier-distribution-list');
+  if (tierDistList && typeof tierDistList.querySelectorAll === 'function') {
+    tierDistList.querySelectorAll('[data-filter-tier]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.filterTier === state.currentTierFilter));
+    });
+  }
   [
     ['all', 'ALL'],
     ['profit', 'PROFIT'],
