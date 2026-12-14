@@ -4,7 +4,6 @@ import {
   state,
   collator,
   persistViewState,
-  formatBeijingTime,
   formatBeijingShortDateTime,
   formatBeijingDateTime,
   isRenderUnchanged,
@@ -1061,7 +1060,7 @@ function renderFillGroup(listId, countId, fills, side, totalCount = fills.length
     }
 
     const details = createNode('div', 'shrink-0 text-right');
-    const timeNode = createTimeNode(fill.traded_at_ms, 'block mt-0.5 text-xs text-ink-muted font-mono tabular-nums', formatBeijingTime);
+    const timeNode = createTimeNode(fill.traded_at_ms, 'block mt-0.5 text-xs text-ink-muted font-mono tabular-nums', formatBeijingDateTime);
     details.append(
       createNode('span', 'block text-xs text-ink-muted', amountLabel),
       createNode('span', `block font-display font-semibold tabular-nums ${amountClass}`, amount),
