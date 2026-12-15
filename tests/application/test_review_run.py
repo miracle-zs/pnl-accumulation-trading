@@ -430,7 +430,12 @@ def _reviews_with_matching_snapshot(store, exchange):
         store=store,
         execution=execution,
         symbol_reviews=SymbolReviewExecutor(store=store, exchange=exchange, execution=execution),
-        batch_source=ReconciledReviewBatchSource(store=store, positions=inputs, signals=inputs),
+        batch_source=ReconciledReviewBatchSource(
+            store=store,
+            positions=inputs,
+            signals=inputs,
+            trades=inputs,
+        ),
         exchange=exchange,
     )
 
@@ -447,6 +452,10 @@ class _MatchingReviewInputs:
         if "BTCUSDT" not in managed_symbols:
             return ()
         return (ReviewSignal("BTCUSDT", admitted=True),)
+
+    async def list_symbol_fills(self, symbol: str, *, limit: int = 1000):
+        del symbol, limit
+        return ()
 
 
 class _FilledExchange:

@@ -532,6 +532,76 @@ class BinanceGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(by_symbol["PRELAUNCHUSDT"].underlying_type, "")
         self.assertIsNotNone(by_symbol["BTCUSDT"].rules)
 
+    async def test_list_symbol_fills_parses_mixed_sides_for_symbol(self) -> None:
+        async def respond(request: httpx.Request) -> httpx.Response:
+            self.assertEqual(request.url.path, "/fapi/v1/userTrades")
+            params = dict(parse_qsl(request.url.query.decode("ascii")))
+            self.assertEqual(params["symbol"], "HEIUSDT")
+            self.assertEqual(params["limit"], "1000")
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "symbol": "HEIUSDT",
+                        "id": 210128056,
+                        "orderId": 2196000001,
+                        "side": "BUY",
+                        "price": "0.046400",
+                        "qty": "430.6",
+                        "realizedPnl": "0",
+                        "commission": "0.00998991",
+                        "commissionAsset": "USDT",
+                        "time": 1797144301022,
+                    },
+                    {
+                        "symbol": "HEIUSDT",
+                        "id": 210597290,
+                        "orderId": 2196782685,
+                        "side": "SELL",
+                        "price": "0.028654",
+                        "qty": "554.2",
+                        "realizedPnl": "-9.30335319",
+                        "commission": "0.00794002",
+                        "commissionAsset": "USDT",
+                        "time": 1797238822106,
+                    },
+                ],
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            gateway = BinanceFuturesGateway(client=client, api_key="key", api_secret="secret")
+            fills = await gateway.list_symbol_fills("HEIUSDT")
+
+        self.assertEqual(len(fills), 2)
+        self.assertEqual(fills[0].side, "BUY")
+        self.assertEqual(fills[1].side, "SELL")
+        self.assertEqual(fills[1].exchange_trade_id, "210597290")
+        self.assertEqual(fills[1].realized_pnl, Decimal("-9.30335319"))
+
+        async def respond_bad_side(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "symbol": "HEIUSDT",
+                        "id": 1,
+                        "orderId": 2,
+                        "side": "OTHER",
+                        "price": "1",
+                        "qty": "1",
+                        "realizedPnl": "0",
+                        "commission": "0",
+                        "commissionAsset": "USDT",
+                        "time": 100,
+                    }
+                ],
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond_bad_side)) as client:
+            gateway = BinanceFuturesGateway(client=client, api_key="key", api_secret="secret")
+            with self.assertRaises(BinanceProtocolError):
+                await gateway.list_symbol_fills("HEIUSDT")
+
 
 if __name__ == "__main__":
     unittest.main()

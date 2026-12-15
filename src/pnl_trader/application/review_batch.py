@@ -18,6 +18,7 @@ from .models import (
 from .ports import (
     PositionSnapshotPort,
     ReviewSignalSourcePort,
+    SymbolTradeHistoryPort,
 )
 
 if TYPE_CHECKING:
@@ -47,11 +48,13 @@ class ReconciledReviewBatchSource:
         store: SQLiteStateStore,
         positions: PositionSnapshotPort,
         signals: ReviewSignalSourcePort,
+        trades: SymbolTradeHistoryPort,
         clock_ms: Callable[[], int] | None = None,
     ) -> None:
         self._store = store
         self._positions = positions
         self._signals = signals
+        self._trades = trades
         self._clock_ms = current_epoch_ms if clock_ms is None else clock_ms
 
     async def load_review_batch(
@@ -79,11 +82,16 @@ class ReconciledReviewBatchSource:
             actual_qty = position.position_amt if position is not None else ZERO
             if symbol in intents_by_symbol or actual_qty != ZERO:
                 continue
-            stale_reopen = (
+            if state.qty > ZERO:
+                states[symbol] = await self._reconcile_external_flat_close(
+                    symbol,
+                    state,
+                    now_ms=now_ms,
+                )
+            elif (
                 state.lifecycle is Lifecycle.REOPEN_PENDING
                 and not signals_by_symbol[symbol].admitted
-            )
-            if state.qty > ZERO or stale_reopen:
+            ):
                 states[symbol] = self._store.clear_flat_symbol_state(
                     symbol,
                     updated_at_ms=now_ms,
@@ -137,6 +145,41 @@ class ReconciledReviewBatchSource:
             slot_start_ms=slot_start_ms,
             candidates=tuple(candidates),
         )
+
+    async def _reconcile_external_flat_close(
+        self,
+        symbol: str,
+        state: SymbolState,
+        *,
+        now_ms: int,
+    ) -> SymbolState:
+        recorded_ids, last_fill_at_ms = self._store.get_symbol_fill_watermark(symbol)
+        exchange_fills = await self._trades.list_symbol_fills(symbol)
+        unrecorded_sells = tuple(
+            fill
+            for fill in exchange_fills
+            if fill.side == "SELL"
+            and fill.exchange_trade_id not in recorded_ids
+            and (last_fill_at_ms is None or fill.traded_at_ms >= last_fill_at_ms)
+        )
+        matched_qty = sum((fill.qty for fill in unrecorded_sells), ZERO)
+        if matched_qty != state.qty:
+            raise RuntimeError(
+                f"cannot reconcile flat exchange position for {symbol}: "
+                f"local={state.qty}, unrecorded_sell_qty={matched_qty}"
+            )
+        next_state = self._store.record_external_flat_close(
+            symbol,
+            fills=unrecorded_sells,
+            updated_at_ms=now_ms,
+        )
+        logger.info(
+            "recorded external flat close fills and cleared state: symbol=%s fills=%d qty=%s",
+            symbol,
+            len(unrecorded_sells),
+            state.qty,
+        )
+        return next_state
 
     @staticmethod
     def _index_positions(

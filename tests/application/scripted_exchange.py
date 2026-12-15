@@ -130,6 +130,19 @@ class ScriptedExchangeGateway:
             return scenario.fills
         return ()
 
+    async def list_symbol_fills(
+        self,
+        symbol: str,
+        *,
+        limit: int = 1000,
+    ) -> tuple[TradeFillRecord, ...]:
+        del limit
+        fills: list[TradeFillRecord] = []
+        for request, scenario in self._submitted.values():
+            if request.symbol == symbol:
+                fills.extend(scenario.fills)
+        return tuple(fills)
+
     @staticmethod
     def _validate_scenario_request(
         request: MarketOrderRequest,

@@ -221,6 +221,58 @@ class SQLiteStateStoreTests(unittest.TestCase):
             [("BTCUSDT", "ORDER_REJECTED", "rejected")],
         )
 
+    def test_record_external_flat_close_persists_intent_and_fills_and_resets_state(self) -> None:
+        from pnl_trader.application.errors import IntentConflict
+        from pnl_trader.domain import ExecutionReceipt, Lifecycle
+        from tests.helpers import seed_buy_execution
+
+        idle = self.store.ensure_idle_symbol_states(("HEIUSDT",), created_at_ms=100)["HEIUSDT"]
+        t1 = seed_buy_execution(
+            self.store, idle, action=Action.OPEN_T1, quantity=D("123.6"),
+            price=D("0.0421"), intent_id="open-hei", timestamp_ms=200,
+        )
+        t2 = seed_buy_execution(
+            self.store, t1, action=Action.ADD_T2, quantity=D("430.6"),
+            price=D("0.0464"), intent_id="add-hei", timestamp_ms=300,
+        )
+        recorded_ids, last_time = self.store.get_symbol_fill_watermark("HEIUSDT")
+        self.assertEqual(len(recorded_ids), 2)
+        self.assertEqual(last_time, 300)
+
+        wrong_qty_fill = TradeFillRecord(
+            symbol="HEIUSDT", exchange_trade_id="210597290", side="SELL",
+            price=D("0.028654"), qty=D("500"), realized_pnl=D("-9.0"),
+            commission=D("0.007"), commission_asset="USDT", traded_at_ms=400,
+        )
+        with self.assertRaises(IntentConflict):
+            self.store.record_external_flat_close(
+                "HEIUSDT", fills=(wrong_qty_fill,), updated_at_ms=500,
+            )
+
+        settle_fill = TradeFillRecord(
+            symbol="HEIUSDT", exchange_trade_id="210597290", side="SELL",
+            price=D("0.028654"), qty=t2.qty, realized_pnl=D("-9.30335319"),
+            commission=D("0.00794002"), commission_asset="USDT", traded_at_ms=400,
+        )
+        cleared = self.store.record_external_flat_close(
+            "HEIUSDT", fills=(settle_fill,), updated_at_ms=500,
+        )
+        self.assertEqual(cleared.lifecycle, Lifecycle.IDLE)
+        self.assertEqual(cleared.qty, D("0"))
+
+        intent_row = self.store._connection.execute(
+            "SELECT action, status, requested_qty, full_close_confirmed_at_ms, full_close_cumulative_quote "
+            "FROM order_intents WHERE symbol = 'HEIUSDT' AND action = 'CLOSE_T2_FULL'"
+        ).fetchone()
+        self.assertEqual(intent_row["status"], "FILLED")
+        self.assertEqual(intent_row["requested_qty"], "554.2")
+        self.assertEqual(intent_row["full_close_confirmed_at_ms"], 400)
+        fill_row = self.store._connection.execute(
+            "SELECT realized_pnl, commission FROM trade_fills WHERE exchange_trade_id = '210597290'"
+        ).fetchone()
+        self.assertEqual(fill_row["realized_pnl"], "-9.30335319")
+        self.assertEqual(fill_row["commission"], "0.00794002")
+
     def seed_idle_symbol(self, symbol: str = "BTCUSDT") -> None:
         self.store.ensure_idle_symbol_states((symbol,), created_at_ms=100)
 

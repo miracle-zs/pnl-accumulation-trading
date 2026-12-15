@@ -53,8 +53,11 @@ class ReconciledReviewBatchDelistingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(store.load_symbol_state("BTCUSDT").lifecycle, Lifecycle.CLOSING)
 
                 source = ReconciledReviewBatchSource(
-                    store=store, positions=_PositionSource(D("0.6")),
-                    signals=_DelistedSignalSource(), clock_ms=lambda: 300,
+                    store=store,
+                    positions=_PositionSource(D("0.6")),
+                    signals=_DelistedSignalSource(),
+                    trades=_TradeHistorySource(),
+                    clock_ms=lambda: 300,
                 )
                 batch = await source.load_review_batch(0)
                 self.assertEqual(
@@ -67,12 +70,28 @@ class ReconciledReviewBatchDelistingTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(store.load_symbol_state("BTCUSDT").lifecycle, Lifecycle.CLOSING)
 
+                settlement_fill = TradeFillRecord(
+                    symbol="BTCUSDT",
+                    exchange_trade_id="delist-settle-1",
+                    side="SELL",
+                    price=D("8"),
+                    qty=D("0.6"),
+                    realized_pnl=D("-1.2"),
+                    commission=D("0.01"),
+                    commission_asset="USDT",
+                    traded_at_ms=350,
+                )
                 source = ReconciledReviewBatchSource(
-                    store=store, positions=_PositionSource(D("0")),
-                    signals=_DelistedSignalSource(), clock_ms=lambda: 400,
+                    store=store,
+                    positions=_PositionSource(D("0")),
+                    signals=_DelistedSignalSource(),
+                    trades=_TradeHistorySource((settlement_fill,)),
+                    clock_ms=lambda: 400,
                 )
                 self.assertEqual((await source.load_review_batch(0)).candidates, ())
                 self.assertEqual(store.load_symbol_state("BTCUSDT").lifecycle, Lifecycle.IDLE)
+                recorded_ids, _ = store.get_symbol_fill_watermark("BTCUSDT")
+                self.assertIn("delist-settle-1", recorded_ids)
             finally:
                 store.close()
 
@@ -90,10 +109,22 @@ class ReconciledReviewBatchDelistingTests(unittest.IsolatedAsyncioTestCase):
                     intent_id="open-btc",
                     timestamp_ms=200,
                 )
+                settlement_fill = TradeFillRecord(
+                    symbol="BTCUSDT",
+                    exchange_trade_id="delist-settle-1",
+                    side="SELL",
+                    price=D("7"),
+                    qty=D("1"),
+                    realized_pnl=D("-3"),
+                    commission=D("0.01"),
+                    commission_asset="USDT",
+                    traded_at_ms=280,
+                )
                 source = ReconciledReviewBatchSource(
                     store=store,
                     positions=_PositionSource(D("0")),
                     signals=_DelistedSignalSource(),
+                    trades=_TradeHistorySource((settlement_fill,)),
                     clock_ms=lambda: 300,
                 )
 
@@ -103,6 +134,13 @@ class ReconciledReviewBatchDelistingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(state.lifecycle, Lifecycle.IDLE)
                 self.assertEqual(state.qty, D("0"))
                 self.assertEqual(batch.candidates, ())
+                rows = store._connection.execute(
+                    "SELECT exchange_trade_id, realized_pnl, commission FROM trade_fills WHERE symbol = 'BTCUSDT' AND side = 'SELL'"
+                ).fetchall()
+                self.assertEqual(
+                    [(r["exchange_trade_id"], r["realized_pnl"], r["commission"]) for r in rows],
+                    [("delist-settle-1", "-3", "0.01")],
+                )
             finally:
                 store.close()
 
@@ -148,6 +186,7 @@ class ReconciledReviewBatchDelistingTests(unittest.IsolatedAsyncioTestCase):
                     store=store,
                     positions=_PositionSource(D("1")),
                     signals=_DelistedSignalSource(),
+                    trades=_TradeHistorySource(),
                     clock_ms=lambda: 300,
                 )
 
@@ -182,10 +221,22 @@ class ReconciledReviewBatchDelistingTests(unittest.IsolatedAsyncioTestCase):
                 store.sync_dashboard_issues(
                     upserts={"BTCUSDT": ("REVIEW_ERROR", "old error", 250)}
                 )
+                external_close = TradeFillRecord(
+                    symbol="BTCUSDT",
+                    exchange_trade_id="manual-close-1",
+                    side="SELL",
+                    price=D("9"),
+                    qty=D("1"),
+                    realized_pnl=D("-1"),
+                    commission=D("0.005"),
+                    commission_asset="USDT",
+                    traded_at_ms=280,
+                )
                 source = ReconciledReviewBatchSource(
                     store=store,
                     positions=_PositionSource(D("0")),
                     signals=_StaticSignalSource((ReviewSignal("BTCUSDT", admitted=False, delisted=False),)),
+                    trades=_TradeHistorySource((external_close,)),
                     clock_ms=lambda: 300,
                 )
 
@@ -235,6 +286,7 @@ class ReconciledReviewBatchDelistingTests(unittest.IsolatedAsyncioTestCase):
                     store=store,
                     positions=_PositionSource(D("0")),
                     signals=_StaticSignalSource((ReviewSignal("BTCUSDT", admitted=False, delisted=False),)),
+                    trades=_TradeHistorySource(),
                     clock_ms=lambda: 300,
                 )
                 batch = await source.load_review_batch(0)
@@ -265,6 +317,7 @@ class ReconciledReviewBatchDelistingTests(unittest.IsolatedAsyncioTestCase):
                     store=store,
                     positions=_PositionSource(D("1")),
                     signals=_DelistedSignalSource(),
+                    trades=_TradeHistorySource(),
                     clock_ms=lambda: 300,
                 )
 
@@ -304,6 +357,97 @@ class ReconciledReviewBatchDelistingTests(unittest.IsolatedAsyncioTestCase):
                 {"BTCUSDT": ExchangePosition("BTCUSDT", "BOTH", D("0"))},
                 {"BTCUSDT": intent},
             )
+
+    async def test_external_flat_close_filters_old_and_recorded_fills_and_fails_on_mismatch(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = SQLiteStateStore(Path(directory) / "state.sqlite3")
+            try:
+                idle = store.ensure_idle_symbol_states(("BTCUSDT",), created_at_ms=100)["BTCUSDT"]
+                seed_buy_execution(
+                    store,
+                    idle,
+                    action=Action.OPEN_T1,
+                    quantity=D("2"),
+                    price=D("10"),
+                    intent_id="open-btc",
+                    timestamp_ms=200,
+                )
+                old_or_duplicate_fills = (
+                    TradeFillRecord(
+                        symbol="BTCUSDT",
+                        exchange_trade_id="prior-cycle-sell",
+                        side="SELL",
+                        price=D("12"),
+                        qty=D("1"),
+                        realized_pnl=D("1"),
+                        commission=D("0"),
+                        commission_asset="USDT",
+                        traded_at_ms=150,
+                    ),
+                    TradeFillRecord(
+                        symbol="BTCUSDT",
+                        exchange_trade_id="open-btc-fill",
+                        side="BUY",
+                        price=D("10"),
+                        qty=D("2"),
+                        realized_pnl=D("0"),
+                        commission=D("0"),
+                        commission_asset="USDT",
+                        traded_at_ms=200,
+                    ),
+                    TradeFillRecord(
+                        symbol="BTCUSDT",
+                        exchange_trade_id="settle-part-1",
+                        side="SELL",
+                        price=D("8"),
+                        qty=D("1.2"),
+                        realized_pnl=D("-2.4"),
+                        commission=D("0.01"),
+                        commission_asset="USDT",
+                        traded_at_ms=250,
+                    ),
+                )
+                missing_part_source = ReconciledReviewBatchSource(
+                    store=store,
+                    positions=_PositionSource(D("0")),
+                    signals=_DelistedSignalSource(),
+                    trades=_TradeHistorySource(old_or_duplicate_fills),
+                    clock_ms=lambda: 300,
+                )
+                with self.assertRaisesRegex(RuntimeError, "cannot reconcile flat exchange position"):
+                    await missing_part_source.load_review_batch(0)
+                self.assertEqual(store.load_symbol_state("BTCUSDT").qty, D("2"))
+
+                complete_source = ReconciledReviewBatchSource(
+                    store=store,
+                    positions=_PositionSource(D("0")),
+                    signals=_DelistedSignalSource(),
+                    trades=_TradeHistorySource(
+                        (
+                            *old_or_duplicate_fills,
+                            TradeFillRecord(
+                                symbol="BTCUSDT",
+                                exchange_trade_id="settle-part-2",
+                                side="SELL",
+                                price=D("8"),
+                                qty=D("0.8"),
+                                realized_pnl=D("-1.6"),
+                                commission=D("0.005"),
+                                commission_asset="USDT",
+                                traded_at_ms=251,
+                            ),
+                        )
+                    ),
+                    clock_ms=lambda: 300,
+                )
+                await complete_source.load_review_batch(0)
+                self.assertEqual(store.load_symbol_state("BTCUSDT").lifecycle, Lifecycle.IDLE)
+                recorded_ids, _ = store.get_symbol_fill_watermark("BTCUSDT")
+                self.assertIn("settle-part-1", recorded_ids)
+                self.assertIn("settle-part-2", recorded_ids)
+                self.assertNotIn("prior-cycle-sell", recorded_ids)
+            finally:
+                store.close()
 
 
 class _StaticSignalSource:
@@ -347,6 +491,20 @@ class _InstrumentCatalog:
 
     async def get_exchange_info_snapshot(self) -> tuple[ExchangeInstrument, ...]:
         return self._instruments
+
+
+class _TradeHistorySource:
+    def __init__(self, fills: tuple[TradeFillRecord, ...] = ()) -> None:
+        self._fills = fills
+
+    async def list_symbol_fills(
+        self,
+        symbol: str,
+        *,
+        limit: int = 1000,
+    ) -> tuple[TradeFillRecord, ...]:
+        del limit
+        return tuple(fill for fill in self._fills if fill.symbol == symbol)
 
 
 if __name__ == "__main__":

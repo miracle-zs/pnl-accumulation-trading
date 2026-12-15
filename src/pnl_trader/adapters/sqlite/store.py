@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 import sqlite3
 from typing import Iterator, Mapping
+from uuid import NAMESPACE_URL, uuid5
 
 from ...application.errors import (
     ActiveIntentConflict,
@@ -23,6 +24,7 @@ from ...domain.models import (
     BUY_ACTIONS,
     ExecutionReceipt,
     FULL_CLOSE_ACTIONS,
+    FULL_CLOSE_BY_TIER,
     InvalidExecution,
     Lifecycle,
     SymbolState,
@@ -333,6 +335,147 @@ class SQLiteStateStore:
             ).fetchone()
             return self._symbol_state_from_row(row)
 
+    def get_symbol_fill_watermark(self, symbol: str) -> tuple[frozenset[str], int | None]:
+        """Return recorded exchange trade IDs and the latest fill time for a symbol."""
+
+        rows = self._connection.execute(
+            "SELECT exchange_trade_id, traded_at_ms FROM trade_fills WHERE symbol = ?",
+            (symbol,),
+        ).fetchall()
+        if not rows:
+            return frozenset(), None
+        return (
+            frozenset(row["exchange_trade_id"] for row in rows),
+            max(int(row["traded_at_ms"]) for row in rows),
+        )
+
+    def record_external_flat_close(
+        self,
+        symbol: str,
+        *,
+        fills: tuple[TradeFillRecord, ...],
+        updated_at_ms: int,
+    ) -> SymbolState:
+        """Record exchange-settled or external close fills and reset state to IDLE."""
+
+        if not fills:
+            raise ValueError("external flat close requires at least one trade fill")
+        if any(fill.symbol != symbol or fill.side != "SELL" for fill in fills):
+            raise IntentConflict(
+                "external flat close fills must all be SELL fills for the symbol"
+            )
+
+        with self._transaction() as connection:
+            active_intent = connection.execute(
+                """SELECT 1 FROM order_intents
+                   WHERE symbol = ?
+                     AND status IN ('PREPARED', 'PENDING', 'UNKNOWN', 'PARTIALLY_FILLED')
+                   LIMIT 1""",
+                (symbol,),
+            ).fetchone()
+            if active_intent is not None:
+                raise RuntimeError(
+                    f"cannot record external flat close for {symbol} with an active order intent"
+                )
+
+            state_row = connection.execute(
+                "SELECT * FROM symbol_states WHERE symbol = ?",
+                (symbol,),
+            ).fetchone()
+            if state_row is None:
+                raise LookupError(f"symbol state not found: {symbol}")
+            state = self._symbol_state_from_row(state_row)
+            if state.qty <= ZERO or state.tier is Tier.NONE:
+                raise IntentConflict(
+                    f"external flat close requires an open position for {symbol}"
+                )
+
+            total_qty = sum((fill.qty for fill in fills), ZERO)
+            if total_qty != state.qty:
+                raise IntentConflict(
+                    f"external close fills quantity {total_qty} does not match local position {state.qty}"
+                )
+
+            ordered_fills = tuple(
+                sorted(fills, key=lambda fill: (fill.traded_at_ms, fill.exchange_trade_id))
+            )
+            intent_id = str(
+                uuid5(
+                    NAMESPACE_URL,
+                    f"pnl-external-close:{symbol}:{ordered_fills[0].exchange_trade_id}",
+                )
+            )
+            action = FULL_CLOSE_BY_TIER[state.tier]
+            created_at_ms = ordered_fills[0].traded_at_ms
+            confirmed_at_ms = ordered_fills[-1].traded_at_ms
+            total_quote = sum((fill.price * fill.qty for fill in ordered_fills), ZERO)
+
+            try:
+                connection.execute(
+                    """INSERT INTO order_intents (
+                           intent_id, symbol, action, target_cumulative_sold_qty,
+                           status, created_at_ms, requested_qty,
+                           full_close_confirmed_at_ms, exchange_order_id,
+                           full_close_cumulative_quote
+                       ) VALUES (?, ?, ?, ?, 'FILLED', ?, ?, ?, NULL, ?)""",
+                    (
+                        intent_id,
+                        symbol,
+                        action.value,
+                        str(state.tier_entry_qty),
+                        created_at_ms,
+                        str(state.qty),
+                        confirmed_at_ms,
+                        str(total_quote),
+                    ),
+                )
+                self._insert_trade_fills(connection, ordered_fills, intent_id)
+            except sqlite3.IntegrityError as exc:
+                raise IntentConflict(
+                    "external close violates a ledger constraint"
+                ) from exc
+
+            connection.execute(
+                """UPDATE symbol_states SET
+                    tier = 0, lifecycle = 'IDLE', qty = '0',
+                    avg_entry_price = '0', tier_entry_qty = '0',
+                    tier_anchor_price = '0', completed_batches = 0,
+                    updated_at_ms = ?
+                WHERE symbol = ?""",
+                (updated_at_ms, symbol),
+            )
+            updated_row = connection.execute(
+                "SELECT * FROM symbol_states WHERE symbol = ?",
+                (symbol,),
+            ).fetchone()
+            return self._symbol_state_from_row(updated_row)
+
+    @staticmethod
+    def _insert_trade_fills(
+        connection: sqlite3.Connection,
+        fills: tuple[TradeFillRecord, ...],
+        intent_id: str,
+    ) -> None:
+        for fill in fills:
+            connection.execute(
+                """INSERT INTO trade_fills (
+                       symbol, exchange_trade_id, side, price, qty, realized_pnl,
+                       commission, commission_asset, traded_at_ms, intent_id
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    fill.symbol,
+                    fill.exchange_trade_id,
+                    fill.side,
+                    str(fill.price),
+                    str(fill.qty),
+                    str(fill.realized_pnl),
+                    str(fill.commission),
+                    fill.commission_asset,
+                    fill.traded_at_ms,
+                    intent_id,
+                ),
+            )
+
     @staticmethod
     def _symbol_state_from_row(row: sqlite3.Row) -> SymbolState:
         return SymbolState(
@@ -545,16 +688,7 @@ class SQLiteStateStore:
                 "SELECT 1 FROM trade_fills WHERE intent_id = ? LIMIT 1", (intent_id,)
             ).fetchone() is not None:
                 raise IntentConflict("full-close fills have already been recorded")
-            for fill in fills:
-                connection.execute(
-                    """INSERT INTO trade_fills (
-                           symbol, exchange_trade_id, side, price, qty, realized_pnl,
-                           commission, commission_asset, traded_at_ms, intent_id
-                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (fill.symbol, fill.exchange_trade_id, fill.side, str(fill.price),
-                     str(fill.qty), str(fill.realized_pnl), str(fill.commission),
-                     fill.commission_asset, fill.traded_at_ms, intent_id),
-                )
+            self._insert_trade_fills(connection, fills, intent_id)
 
     def create_order_attempt(self, intent_id: str, *, requested_qty: Decimal) -> None:
         """Persist the attempt before submitting the order."""
@@ -693,26 +827,7 @@ class SQLiteStateStore:
                 raise IntentConflict(str(exc)) from exc
 
             try:
-                for fill in fills:
-                    connection.execute(
-                        """INSERT INTO trade_fills (
-                               symbol, exchange_trade_id, side, price, qty, realized_pnl,
-                               commission, commission_asset, traded_at_ms,
-                               intent_id
-                           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                        (
-                            fill.symbol,
-                            fill.exchange_trade_id,
-                            fill.side,
-                            str(fill.price),
-                            str(fill.qty),
-                            str(fill.realized_pnl),
-                            str(fill.commission),
-                            fill.commission_asset,
-                            fill.traded_at_ms,
-                            intent_id,
-                        ),
-                    )
+                self._insert_trade_fills(connection, fills, intent_id)
             except sqlite3.IntegrityError as exc:
                 raise IntentConflict(
                     "trade fill violates a ledger constraint"

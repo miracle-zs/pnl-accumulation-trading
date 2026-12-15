@@ -514,6 +514,27 @@ class BinanceFuturesGateway:
                 ORDER_FILL_RECONCILIATION_RETRY_DELAYS_SECONDS[attempt]
             )
 
+    async def list_symbol_fills(
+        self,
+        symbol: str,
+        *,
+        limit: int = 1000,
+    ) -> tuple[TradeFillRecord, ...]:
+        """Fetch recent executed fills for one symbol regardless of order origin."""
+
+        payload = await self._request_json(
+            "GET",
+            "/fapi/v1/userTrades",
+            params={"symbol": symbol, "limit": str(limit)},
+            signed=True,
+        )
+        if not isinstance(payload, list):
+            raise BinanceProtocolError("userTrades response must be a list")
+        return tuple(
+            _parse_trade_fill(row, symbol, None, None)
+            for row in payload
+        )
+
     async def _request_json(
         self,
         method: str,
@@ -727,16 +748,18 @@ def _parse_order_snapshot(payload: object) -> ExchangeOrderSnapshot:
 def _parse_trade_fill(
     row: Mapping[str, object],
     symbol: str,
-    order_side: OrderSide,
-    expected_order_id: str,
+    order_side: OrderSide | None,
+    expected_order_id: str | None,
 ) -> TradeFillRecord:
     if not isinstance(row, dict):
         raise BinanceProtocolError("userTrades row must be an object")
     exchange_order_id = str(_integer(row["orderId"], "orderId"))
-    if exchange_order_id != expected_order_id:
+    if expected_order_id is not None and exchange_order_id != expected_order_id:
         raise BinanceProtocolError("userTrades returned a fill for a different order")
     side = _required_text(row["side"], "side")
-    if side != order_side:
+    if side not in {"BUY", "SELL"}:
+        raise BinanceProtocolError(f"unsupported userTrades fill side {side!r}")
+    if order_side is not None and side != order_side:
         raise BinanceProtocolError("userTrades fill side does not match its order")
     trade_symbol = row["symbol"]
     if trade_symbol != symbol:

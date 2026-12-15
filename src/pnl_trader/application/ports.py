@@ -54,9 +54,25 @@ class ExchangeGatewayPort(Protocol):
         order_side: OrderSide,
     ) -> tuple[TradeFillRecord, ...]: ...
 
+    async def list_symbol_fills(
+        self,
+        symbol: str,
+        *,
+        limit: int = 1000,
+    ) -> tuple[TradeFillRecord, ...]: ...
+
 
 class PositionSnapshotPort(Protocol):
     async def get_position_snapshot(self) -> tuple[ExchangePosition, ...]: ...
+
+
+class SymbolTradeHistoryPort(Protocol):
+    async def list_symbol_fills(
+        self,
+        symbol: str,
+        *,
+        limit: int = 1000,
+    ) -> tuple[TradeFillRecord, ...]: ...
 
 
 class ExchangeInstrumentCatalogPort(Protocol):

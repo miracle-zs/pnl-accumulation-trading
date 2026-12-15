@@ -592,10 +592,16 @@ class ExecutionAcceptanceTests(unittest.TestCase):
                             ),
                         )
 
+                class TradeHistorySource:
+                    async def list_symbol_fills(self, symbol: str, *, limit: int = 1000):
+                        del symbol, limit
+                        return ()
+
                 review_source = ReconciledReviewBatchSource(
                     store=store,
                     positions=PositionSource(),
                     signals=SignalSource(),
+                    trades=TradeHistorySource(),
                     clock_ms=lambda: 4_000,
                 )
                 with self.assertRaisesRegex(RuntimeError, "position mismatch"):
